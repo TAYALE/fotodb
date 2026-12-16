@@ -1,9 +1,6 @@
 import hashlib
-import os
 from pathlib import Path
 from typing import Iterator
-
-from tqdm import tqdm
 
 SUPPORTED_EXTENSIONS = {
     ".jpg", ".jpeg", ".png", ".tiff", ".tif",
@@ -24,9 +21,6 @@ def scan_photos(source_dir: str) -> Iterator[str]:
     if not root.is_dir():
         raise NotADirectoryError(f"Not a directory: {source_dir}")
 
-    files = [
-        str(p) for p in root.rglob("*")
-        if p.is_file() and p.suffix.lower() in SUPPORTED_EXTENSIONS
-    ]
-    for path in tqdm(files, desc="Scanning photos", unit="file"):
-        yield path
+    for p in root.rglob("*"):
+        if p.is_file() and p.suffix.lower() in SUPPORTED_EXTENSIONS:
+            yield str(p)

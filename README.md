@@ -7,6 +7,8 @@ Scan photo files and store metadata in a MariaDB database, including thumbnails 
 - Recursively scans a directory for photo files (JPEG, PNG, TIFF, RAW, etc.)
 - Extracts EXIF metadata: camera make/model, lens, ISO, aperture, shutter speed, focal length, GPS, timestamp
 - Generates thumbnail images (640px JPEG) stored as BLOB in the database
+- Extracts Google Photos people tags (name + face coordinates) for person-based search
+- Restartable scanning: skips photos already complete in the database, with per-file progress
 - Generates AI descriptions using Mistral's Pixtral vision model
 - Stores everything in MariaDB with upsert support (no duplicates)
 - CLI for scanning, searching, and viewing photo records
@@ -58,9 +60,11 @@ fotodb/
 
 ## Usage
 
-Scan a directory of photos:
+Scan a directory of photos (default: max 10 photos per run; `-a` for full scan):
 ```bash
-fotodb scan /path/to/photos --with-descriptions
+fotodb scan /path/to/photos --with-descriptions          # up to 10 photos
+fotodb scan /path/to/photos -n 100 --with-descriptions     # up to 100 photos
+fotodb scan /path/to/photos -a --with-descriptions        # all photos
 ```
 
 Show a photo by ID:

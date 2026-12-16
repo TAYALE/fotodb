@@ -78,3 +78,34 @@ Template:
   - [ ] MariaDB with schema auto-applied is on a dedicated mariadb-server
   - [ ] Upsert on `file_path` unique key only — `file_hash` is not unique
 - **Notes:** Schema in `src/fotodb/db/schema.sql`, connection in `connection.py`.
+
+### FR-007: People tags from Google Photos
+- **Status:** done
+- **Priority:** should
+- **Description:** Extract people tags created by the Google Photos app — person name and face coordinates — from each photo's XMP metadata (`mwg-rs:Regions` / `mwg-rs:Name` / `mwg-rs:Area`) and store them in the database, so photos can be searched by the people on them.
+- **Acceptance criteria:**
+  - [x] Each detected person stored with name and face area (x, y, width, height) linked to the photo
+  - [x] `fotodb search <person name>` returns all photos that person appears in
+  - [x] Photos without people tags are stored with no person rows, not an error
+- **Notes:** `photo_persons` table (`photo_id`, `name`, `area_x`, `area_y`, `area_w`, `area_h`) in `db/schema.sql`. XMP parsing in `metadata/xmp.py`; extraction wired in `metadata/extractor.py`; person insert + search in `cli.py`.
+
+### FR-008: Restartable scan with per-file progress
+- **Status:** done
+- **Priority:** must
+- **Description:** The scan is restartable: on (re)start it skips photos already complete in the database and only processes records that are missing or incomplete. Progress shows what is being done on which file.
+- **Acceptance criteria:**
+  - [x] Restarting the scan does not re-process photos whose row exists with all enabled fields (thumbnail, description) populated
+  - [x] Rows missing a thumbnail or description (when the corresponding flag is on) are re-processed
+  - [x] A progress bar shows the current file plus done/skipped counts, and each processed file is echoed with its steps
+- **Notes:** Implemented in `cli.py scan` using `is_photo_complete()` in `db/models.py`; progress via tqdm in `cli.py`.
+
+### FR-009: Limit photos per scan run
+- **Status:** done
+- **Priority:** should
+- **Description:** The scan command accepts an option to cap how many photos are processed in one run. Without the option, at most 10 photos are processed per run. A `-a` / `--all` flag runs a full (unlimited) scan.
+- **Acceptance criteria:**
+  - [x] `fotodb scan <dir>` processes at most 10 photos (default)
+  - [x] `fotodb scan <dir> -n 100` processes at most 100 photos
+  - [x] `fotodb scan <dir> -a` processes all photos (no limit)
+  - [x] Already-complete (skipped) photos do not count toward the limit; the run stops after the limit of newly processed photos
+- **Notes:** Implemented in `cli.py scan` via `--limit/-n` (default 10) and `--all/-a`.

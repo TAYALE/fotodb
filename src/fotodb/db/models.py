@@ -25,6 +25,7 @@ class Photo:
     description: Optional[str] = None
     thumbnail: Optional[bytes] = None
     id: Optional[int] = field(default=None)
+    persons: list = field(default_factory=list)
 
     def to_insert_sql(self) -> tuple[str, tuple]:
         sql = """
@@ -62,3 +63,36 @@ class Photo:
             self.thumbnail,
         )
         return sql, params
+
+
+def should_stop_processing(processed: int, max_photos: Optional[int]) -> bool:
+    """True when the per-run cap is reached. max_photos=None means unlimited (-a/--all)."""
+    return max_photos is not None and processed >= max_photos
+
+
+def is_photo_complete(row, with_thumbnails: bool = False, with_descriptions: bool = False) -> bool:
+    """row is (thumbnail, description) from a SELECT on photos, or None if the photo is not in the DB."""
+    if row is None:
+        return False
+    has_thumbnail, has_description = row
+    if with_thumbnails and has_thumbnail is None:
+        return False
+    if with_descriptions and has_description is None:
+        return False
+    return True
+
+
+@dataclass
+class Person:
+    name: str
+    area_x: float = 0.0
+    area_y: float = 0.0
+    area_w: float = 0.0
+    area_h: float = 0.0
+
+    def to_insert_sql(self, photo_id: int) -> tuple[str, tuple]:
+        sql = (
+            "INSERT INTO photo_persons (photo_id, name, area_x, area_y, area_w, area_h) "
+            "VALUES (%s, %s, %s, %s, %s, %s)"
+        )
+        return sql, (photo_id, self.name, self.area_x, self.area_y, self.area_w, self.area_h)

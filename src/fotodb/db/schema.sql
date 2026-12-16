@@ -28,3 +28,16 @@ CREATE TABLE IF NOT EXISTS photos (
     INDEX idx_taken_at (taken_at),
     INDEX idx_camera_model (camera_model)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS photo_persons (
+    id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    photo_id    BIGINT UNSIGNED NOT NULL,
+    name        VARCHAR(255) NOT NULL,
+    area_x      DECIMAL(9,6) NOT NULL DEFAULT 0,
+    area_y      DECIMAL(9,6) NOT NULL DEFAULT 0,
+    area_w      DECIMAL(9,6) NOT NULL DEFAULT 0,
+    area_h      DECIMAL(9,6) NOT NULL DEFAULT 0,
+    CONSTRAINT fk_persons_photo FOREIGN KEY (photo_id) REFERENCES photos(id) ON DELETE CASCADE,
+    INDEX idx_person_name (name),
+    INDEX idx_person_photo (photo_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

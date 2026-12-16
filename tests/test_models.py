@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from src.fotodb.db.models import Photo
+from src.fotodb.db.models import Person, Photo, is_photo_complete, should_stop_processing
 
 
 def test_photo_insert_sql():
@@ -31,3 +31,29 @@ def test_photo_minimal():
     sql, params = photo.to_insert_sql()
     assert params[0] == "/p.jpg"
     assert params[2] is None
+
+
+def test_is_photo_complete():
+    assert is_photo_complete(None) is False
+    assert is_photo_complete((b"img", "a desc"), True, True) is True
+    assert is_photo_complete((None, "a desc"), True, True) is False
+    assert is_photo_complete((b"img", None), True, True) is False
+    assert is_photo_complete((None, None), False, False) is True
+    assert is_photo_complete((None, "a desc"), False, True) is True
+    assert is_photo_complete((b"img", None), True, False) is True
+
+
+def test_should_stop_processing():
+    assert should_stop_processing(0, None) is False
+    assert should_stop_processing(999, None) is False
+    assert should_stop_processing(0, 10) is False
+    assert should_stop_processing(9, 10) is False
+    assert should_stop_processing(10, 10) is True
+    assert should_stop_processing(11, 10) is True
+
+
+def test_person_insert_sql():
+    person = Person(name="Alice Smith", area_x=0.25, area_y=0.3, area_w=0.1, area_h=0.12)
+    sql, params = person.to_insert_sql(42)
+    assert "INSERT INTO photo_persons" in sql
+    assert params == (42, "Alice Smith", 0.25, 0.3, 0.1, 0.12)
