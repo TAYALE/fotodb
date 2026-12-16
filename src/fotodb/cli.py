@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from .db.connection import get_connection
 from .db.models import is_photo_complete, should_stop_processing
 from .description.generator import generate_description
+from .export.html import export_photos_html
 from .metadata.extractor import extract_metadata
 from .scanner.scanner import compute_file_hash, scan_photos
 from .thumbnail.generator import generate_thumbnail
@@ -97,6 +98,19 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
         click.echo(f"[{i:>5}/{total}] done {name} (done={count} skipped={skipped})")
 
     click.echo(f"Done. Processed {count} of {total} photos, skipped {skipped} already complete.")
+
+
+@cli.command()
+@click.argument("output", type=click.Path(dir_okay=False))
+@click.option("--limit", "-n", type=int, default=500, show_default=True,
+              help="Max number of photos in the HTML export")
+@click.option("--all", "-a", "export_all", is_flag=True,
+              help="Include all photos (no limit)")
+def export(output: str, limit: int, export_all: bool):
+    """Export photos and people tags to a static, self-contained HTML file."""
+    max_photos = None if export_all else limit
+    count = export_photos_html(output, max_photos)
+    click.echo(f"Wrote {count} photos to {output}")
 
 
 @cli.command()

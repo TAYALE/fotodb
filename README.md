@@ -77,6 +77,13 @@ Search photos:
 fotodb search "sunset"
 ```
 
+Export to a static HTML file (default max 500 photos, `-a` for all):
+```bash
+fotodb export report.html
+fotodb export report.html -n 50
+fotodb export report.html -a
+```
+
 ## Database Schema
 
 The `photos` table stores file info, EXIF metadata, generated description, and thumbnail path. See `src/fotodb/db/schema.sql`.
