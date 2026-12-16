@@ -65,6 +65,11 @@ class Photo:
         return sql, params
 
 
+def should_stop_processing(processed: int, max_photos: Optional[int]) -> bool:
+    """True when the per-run cap is reached. max_photos=None means unlimited (-a/--all)."""
+    return max_photos is not None and processed >= max_photos
+
+
 def is_photo_complete(row, with_thumbnails: bool = False, with_descriptions: bool = False) -> bool:
     """row is (thumbnail, description) from a SELECT on photos, or None if the photo is not in the DB."""
     if row is None:

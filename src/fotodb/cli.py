@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from tqdm import tqdm
 
 from .db.connection import get_connection
-from .db.models import is_photo_complete
+from .db.models import is_photo_complete, should_stop_processing
 from .description.generator import generate_description
 from .metadata.extractor import extract_metadata
 from .scanner.scanner import compute_file_hash, scan_photos
@@ -42,7 +42,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
     skipped = 0
     pbar = tqdm(scan_photos(source_dir), desc="Scanning photos", unit="file")
     for file_path in pbar:
-        if max_photos is not None and count >= max_photos:
+        if should_stop_processing(count, max_photos):
             click.echo(f"Reached limit of {limit} processed photos for this run "
                        f"({skipped} skipped). Use -a / --all for a full scan.")
             break

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from src.fotodb.db.models import Person, Photo, is_photo_complete
+from src.fotodb.db.models import Person, Photo, is_photo_complete, should_stop_processing
 
 
 def test_photo_insert_sql():
@@ -41,6 +41,15 @@ def test_is_photo_complete():
     assert is_photo_complete((None, None), False, False) is True
     assert is_photo_complete((None, "a desc"), False, True) is True
     assert is_photo_complete((b"img", None), True, False) is True
+
+
+def test_should_stop_processing():
+    assert should_stop_processing(0, None) is False
+    assert should_stop_processing(999, None) is False
+    assert should_stop_processing(0, 10) is False
+    assert should_stop_processing(9, 10) is False
+    assert should_stop_processing(10, 10) is True
+    assert should_stop_processing(11, 10) is True
 
 
 def test_person_insert_sql():
