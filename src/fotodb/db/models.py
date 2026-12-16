@@ -65,6 +65,18 @@ class Photo:
         return sql, params
 
 
+def is_photo_complete(row, with_thumbnails: bool = False, with_descriptions: bool = False) -> bool:
+    """row is (thumbnail, description) from a SELECT on photos, or None if the photo is not in the DB."""
+    if row is None:
+        return False
+    has_thumbnail, has_description = row
+    if with_thumbnails and has_thumbnail is None:
+        return False
+    if with_descriptions and has_description is None:
+        return False
+    return True
+
+
 @dataclass
 class Person:
     name: str

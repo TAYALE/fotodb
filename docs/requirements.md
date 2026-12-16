@@ -88,3 +88,13 @@ Template:
   - [x] `fotodb search <person name>` returns all photos that person appears in
   - [x] Photos without people tags are stored with no person rows, not an error
 - **Notes:** `photo_persons` table (`photo_id`, `name`, `area_x`, `area_y`, `area_w`, `area_h`) in `db/schema.sql`. XMP parsing in `metadata/xmp.py`; extraction wired in `metadata/extractor.py`; person insert + search in `cli.py`.
+
+### FR-008: Restartable scan with per-file progress
+- **Status:** done
+- **Priority:** must
+- **Description:** The scan is restartable: on (re)start it skips photos already complete in the database and only processes records that are missing or incomplete. Progress shows what is being done on which file.
+- **Acceptance criteria:**
+  - [x] Restarting the scan does not re-process photos whose row exists with all enabled fields (thumbnail, description) populated
+  - [x] Rows missing a thumbnail or description (when the corresponding flag is on) are re-processed
+  - [x] A progress bar shows the current file plus done/skipped counts, and each processed file is echoed with its steps
+- **Notes:** Implemented in `cli.py scan` using `is_photo_complete()` in `db/models.py`; progress via tqdm in `cli.py`.
