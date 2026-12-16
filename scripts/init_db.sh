@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCHEMA_FILE="$SCRIPT_DIR/../src/fotodb/db/schema.sql"
 
 if ! command -v mysql &>/dev/null; then
-    echo "mysql client not found. Use 'docker compose up -d' to start MariaDB." >&2
+    echo "mysql client not found. Install it or point DB_HOST to your dedicated MariaDB server." >&2
     exit 1
 fi
 

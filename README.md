@@ -15,7 +15,6 @@ Scan photo files and store metadata in a MariaDB database, including thumbnails 
 
 ```
 fotodb/
-├── docker-compose.yml          # MariaDB container
 ├── pyproject.toml              # Package config + dependencies
 ├── requirements.txt
 ├── .env.example                # Environment template
@@ -47,9 +46,9 @@ fotodb/
    cp .env.example .env
    ```
 
-2. Start MariaDB:
+2. Ensure MariaDB is running on your dedicated server and the schema is applied:
    ```bash
-   docker compose up -d
+   ./scripts/init_db.sh
    ```
 
 3. Install the package:
