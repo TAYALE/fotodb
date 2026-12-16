@@ -26,11 +26,13 @@ Template:
 - **Description:** Recursively scan a given directory for supported photo files and register each one in the database.
 - **Acceptance criteria:**
   - [ ] Supports JPEG, PNG, TIFF, BMP, GIF, WebP, HEIC, RAW (CR2/NEF/ARW)
-  - [ ] Duplicate files detected by SHA-256 hash are re-inserted
+  - [ ] Every file is inserted — no deduplication by hash
+  - [ ] Files with identical SHA-256 hash get separate rows; duplicates are found via SQL on `file_hash`:
+    `SELECT file_hash, COUNT(*) FROM photos GROUP BY file_hash HAVING COUNT(*) > 1`
   - [ ] Progress is shown during scanning
   - [ ] Scanned directory is on nfs share
-  - [ ] Files on nfs are not te be written or edited
-- **Notes:** Implemented in `src/fotodb/scanner/scanner.py` and `cli.py scan`.
+  - [ ] Files on nfs are not to be written or edited
+- **Notes:** Implemented in `src/fotodb/scanner/scanner.py` and `cli.py scan`. Upsert key is `file_path` only — identical content at a different path is a new row.
 
 ### FR-002: Extract EXIF metadata
 - **Status:** proposed
@@ -71,8 +73,8 @@ Template:
 ### FR-006: MariaDB persistence
 - **Status:** proposed
 - **Priority:** must
-- **Description:** All photo records persist in a MariaDB database; re-scanning the same file updates the record instead of duplicating it.
+- **Description:** All photo records persist in a MariaDB database; re-scanning the same `file_path` updates that row, while identical content at a different path is inserted as a new row (see FR-001).
 - **Acceptance criteria:**
   - [ ] MariaDB with schema auto-applied is on a dedicated mariadb-server
-  - [ ] Upsert on `file_path` unique key
+  - [ ] Upsert on `file_path` unique key only — `file_hash` is not unique
 - **Notes:** Schema in `src/fotodb/db/schema.sql`, connection in `connection.py`.
