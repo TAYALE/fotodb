@@ -40,14 +40,15 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
     max_photos = None if scan_all else limit
     count = 0
     skipped = 0
-    pbar = tqdm(scan_photos(source_dir), desc="Scanning photos", unit="file")
+    pbar = tqdm(scan_photos(source_dir), desc="Scanning", unit="img")
     for file_path in pbar:
         if should_stop_processing(count, max_photos):
-            click.echo(f"Reached limit of {limit} processed photos for this run "
+            pbar.write(f"Reached limit of {limit} processed photos this run "
                        f"({skipped} skipped). Use -a / --all for a full scan.")
             break
         name = os.path.basename(file_path)
         resolved = str(Path(file_path).resolve())
+        pbar.set_postfix_str(f"{name[:40]} | done={count} skipped={skipped}")
 
         with get_connection() as conn:
             cursor = conn.cursor()
@@ -58,7 +59,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
             row = cursor.fetchone()
             if is_photo_complete(row, with_thumbnails, with_descriptions):
                 skipped += 1
-                pbar.set_postfix(file=name[:40], done=count, skipped=skipped)
+                pbar.set_postfix_str(f"{name[:40]} | done={count} skipped={skipped}")
                 cursor.close()
                 continue
 
@@ -67,7 +68,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                 steps.append("thumbnail")
             if with_descriptions:
                 steps.append("description")
-            click.echo(f"Processing {name} ({', '.join(steps)})")
+            pbar.write(f"Processing {name} ({', '.join(steps)})")
 
             file_hash = compute_file_hash(file_path)
             photo = extract_metadata(file_path, file_hash)
@@ -79,7 +80,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                 try:
                     photo.description = generate_description(file_path)
                 except Exception as e:
-                    click.echo(f"  Warning: description failed for {file_path}: {e}", err=True)
+                    pbar.write(f"  Warning: description failed for {file_path}: {e}")
 
             sql, params = photo.to_insert_sql()
             cursor.execute(sql, params)
@@ -93,8 +94,9 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
             cursor.close()
 
         count += 1
-        pbar.set_postfix(file=name[:40], done=count, skipped=skipped)
+        pbar.set_postfix_str(f"{name[:40]} | done={count} skipped={skipped}")
 
+    pbar.close()
     click.echo(f"Done. Processed {count} photos, skipped {skipped} already complete.")
 
 
