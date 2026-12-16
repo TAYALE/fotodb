@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fotodb"
+version = "0.1.0"
+description = "Scan photo files and store metadata, thumbnails, and AI descriptions in MariaDB"
+requires-python = ">=3.10"
+dependencies = [
+    "mysql-connector-python>=8.0.33",
+    "Pillow>=10.0.0",
+    "piexif>=1.1.3",
+    "python-dotenv>=1.0.0",
+    "click>=8.1.0",
+    "mistralai>=1.0.0",
+    "tqdm>=4.66.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "ruff>=0.1.0"]
+
+[project.scripts]
+fotodb = "fotodb.cli:cli"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

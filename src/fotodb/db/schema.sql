@@ -1,0 +1,30 @@
+CREATE DATABASE IF NOT EXISTS fotodb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE fotodb;
+
+CREATE TABLE IF NOT EXISTS photos (
+    id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    file_path       VARCHAR(1024) NOT NULL UNIQUE,
+    file_name       VARCHAR(255) NOT NULL,
+    file_size       BIGINT UNSIGNED,
+    file_hash       CHAR(64),
+    mime_type       VARCHAR(100),
+    width           INT UNSIGNED,
+    height          INT UNSIGNED,
+    taken_at        DATETIME NULL,
+    camera_make     VARCHAR(100),
+    camera_model    VARCHAR(100),
+    lens_model      VARCHAR(100),
+    iso             INT UNSIGNED,
+    aperture        DECIMAL(5,2),
+    shutter_speed   VARCHAR(32),
+    focal_length    DECIMAL(6,2),
+    gps_latitude    DECIMAL(10,8),
+    gps_longitude   DECIMAL(11,8),
+    description     TEXT,
+    thumbnail       LONGBLOB,
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_file_hash (file_hash),
+    INDEX idx_taken_at (taken_at),
+    INDEX idx_camera_model (camera_model)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
