@@ -26,15 +26,26 @@ def cli():
 @click.argument("source_dir", type=click.Path(exists=True, file_okay=False))
 @click.option("--with-descriptions", is_flag=True, help="Generate AI descriptions")
 @click.option("--with-thumbnails", is_flag=True, default=True, help="Generate thumbnails")
-def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool):
+@click.option("--limit", "-n", type=int, default=10, show_default=True,
+              help="Max number of photos to process this run")
+@click.option("--all", "-a", "scan_all", is_flag=True,
+              help="Full scan: process all photos (no limit)")
+def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
+         limit: int, scan_all: bool):
     """Scan a directory of photos and store metadata in the database.
 
     Restartable: photos already complete in the database are skipped.
+    Processes at most --limit photos per run (default 10); use -a for all.
     """
+    max_photos = None if scan_all else limit
     count = 0
     skipped = 0
     pbar = tqdm(scan_photos(source_dir), desc="Scanning photos", unit="file")
     for file_path in pbar:
+        if max_photos is not None and count >= max_photos:
+            click.echo(f"Reached limit of {limit} processed photos for this run "
+                       f"({skipped} skipped). Use -a / --all for a full scan.")
+            break
         name = os.path.basename(file_path)
         resolved = str(Path(file_path).resolve())
 

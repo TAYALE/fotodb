@@ -98,3 +98,14 @@ Template:
   - [x] Rows missing a thumbnail or description (when the corresponding flag is on) are re-processed
   - [x] A progress bar shows the current file plus done/skipped counts, and each processed file is echoed with its steps
 - **Notes:** Implemented in `cli.py scan` using `is_photo_complete()` in `db/models.py`; progress via tqdm in `cli.py`.
+
+### FR-009: Limit photos per scan run
+- **Status:** done
+- **Priority:** should
+- **Description:** The scan command accepts an option to cap how many photos are processed in one run. Without the option, at most 10 photos are processed per run. A `-a` / `--all` flag runs a full (unlimited) scan.
+- **Acceptance criteria:**
+  - [x] `fotodb scan <dir>` processes at most 10 photos (default)
+  - [x] `fotodb scan <dir> -n 100` processes at most 100 photos
+  - [x] `fotodb scan <dir> -a` processes all photos (no limit)
+  - [x] Already-complete (skipped) photos do not count toward the limit; the run stops after the limit of newly processed photos
+- **Notes:** Implemented in `cli.py scan` via `--limit/-n` (default 10) and `--all/-a`.

@@ -60,9 +60,11 @@ fotodb/
 
 ## Usage
 
-Scan a directory of photos:
+Scan a directory of photos (default: max 10 photos per run; `-a` for full scan):
 ```bash
-fotodb scan /path/to/photos --with-descriptions
+fotodb scan /path/to/photos --with-descriptions          # up to 10 photos
+fotodb scan /path/to/photos -n 100 --with-descriptions     # up to 100 photos
+fotodb scan /path/to/photos -a --with-descriptions        # all photos
 ```
 
 Show a photo by ID:
