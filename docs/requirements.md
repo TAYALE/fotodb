@@ -109,3 +109,15 @@ Template:
   - [x] `fotodb scan <dir> -a` processes all photos (no limit)
   - [x] Already-complete (skipped) photos do not count toward the limit; the run stops after the limit of newly processed photos
 - **Notes:** Implemented in `cli.py scan` via `--limit/-n` (default 10) and `--all/-a`.
+
+### FR-010: Static HTML export
+- **Status:** proposed
+- **Priority:** should
+- **Description:** Create a static HTML file containing the data from both tables (`photos` and `photo_persons`), with each thumbnail visible (embedded as base64 data URI from the `thumbnail` BLOB). The export command takes `--limit/-n` (default **500**) and `-a/--all` to include all photos. A filter on the selection will be added later.
+- **Acceptance criteria:**
+  - [ ] `fotodb export report.html` writes at most 500 photos (default)
+  - [ ] `fotodb export report.html -n 50` writes at most 50 photos
+  - [ ] `fotodb export report.html -a` includes all photos
+  - [ ] Each photo in the HTML shows thumbnail image, file name, taken_at, camera, EXIF summary, description, and the people (names + face area) from `photo_persons`
+  - [ ] The HTML file is self-contained (no external resources) and opens in any browser
+- **Notes:** New `export` command in `cli.py`; HTML template inline or in `src/fotodb/export/template.html`; thumbnails embedded via `data:image/jpeg;base64,...`.
