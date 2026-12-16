@@ -78,3 +78,13 @@ Template:
   - [ ] MariaDB with schema auto-applied is on a dedicated mariadb-server
   - [ ] Upsert on `file_path` unique key only — `file_hash` is not unique
 - **Notes:** Schema in `src/fotodb/db/schema.sql`, connection in `connection.py`.
+
+### FR-007: People tags from Google Photos
+- **Status:** proposed
+- **Priority:** should
+- **Description:** Extract people tags created by the Google Photos app — person name and face coordinates — from each photo's XMP metadata (`mwg-rs:Regions` / `mwg-rs:Name` / `mwg-rs:Area`) and store them in the database, so photos can be searched by the people on them.
+- **Acceptance criteria:**
+  - [ ] Each detected person stored with name and face area (x, y, width, height) linked to the photo
+  - [ ] `fotodb search <person name>` returns all photos that person appears in
+  - [ ] Photos without people tags are stored with no person rows, not an error
+- **Notes:** Requires a `photo_persons` table (`photo_id`, `name`, `area_x`, `area_y`, `area_w`, `area_h`). XMP parsing in `metadata/extractor.py`; search extended in `cli.py`.
