@@ -42,6 +42,12 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool):
         with get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(sql, params)
+            cursor.execute("SELECT id FROM photos WHERE file_path = %s", (photo.file_path,))
+            photo_id = cursor.fetchone()[0]
+            cursor.execute("DELETE FROM photo_persons WHERE photo_id = %s", (photo_id,))
+            for person in photo.persons:
+                person_sql, person_params = person.to_insert_sql(photo_id)
+                cursor.execute(person_sql, person_params)
             conn.commit()
             cursor.close()
 
@@ -70,13 +76,15 @@ def show(photo_id: int):
 @cli.command()
 @click.argument("query")
 def search(query: str):
-    """Search photos by description or camera model."""
+    """Search photos by description, camera model, file name, or person name."""
     with get_connection() as conn:
         cursor = conn.cursor(dictionary=True)
         cursor.execute(
-            "SELECT id, file_name, taken_at, camera_model, description FROM photos "
-            "WHERE description LIKE %s OR camera_model LIKE %s OR file_name LIKE %s",
-            (f"%{query}%", f"%{query}%", f"%{query}%"),
+            "SELECT DISTINCT p.id, p.file_name, p.taken_at, p.camera_model, p.description "
+            "FROM photos p LEFT JOIN photo_persons pp ON pp.photo_id = p.id "
+            "WHERE p.description LIKE %s OR p.camera_model LIKE %s OR p.file_name LIKE %s "
+            "OR pp.name LIKE %s",
+            (f"%{query}%", f"%{query}%", f"%{query}%", f"%{query}%"),
         )
         rows = cursor.fetchall()
         cursor.close()

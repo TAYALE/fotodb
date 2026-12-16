@@ -80,11 +80,11 @@ Template:
 - **Notes:** Schema in `src/fotodb/db/schema.sql`, connection in `connection.py`.
 
 ### FR-007: People tags from Google Photos
-- **Status:** proposed
+- **Status:** done
 - **Priority:** should
 - **Description:** Extract people tags created by the Google Photos app — person name and face coordinates — from each photo's XMP metadata (`mwg-rs:Regions` / `mwg-rs:Name` / `mwg-rs:Area`) and store them in the database, so photos can be searched by the people on them.
 - **Acceptance criteria:**
-  - [ ] Each detected person stored with name and face area (x, y, width, height) linked to the photo
-  - [ ] `fotodb search <person name>` returns all photos that person appears in
-  - [ ] Photos without people tags are stored with no person rows, not an error
-- **Notes:** Requires a `photo_persons` table (`photo_id`, `name`, `area_x`, `area_y`, `area_w`, `area_h`). XMP parsing in `metadata/extractor.py`; search extended in `cli.py`.
+  - [x] Each detected person stored with name and face area (x, y, width, height) linked to the photo
+  - [x] `fotodb search <person name>` returns all photos that person appears in
+  - [x] Photos without people tags are stored with no person rows, not an error
+- **Notes:** `photo_persons` table (`photo_id`, `name`, `area_x`, `area_y`, `area_w`, `area_h`) in `db/schema.sql`. XMP parsing in `metadata/xmp.py`; extraction wired in `metadata/extractor.py`; person insert + search in `cli.py`.

@@ -6,7 +6,8 @@ from typing import Optional
 import piexif
 from PIL import Image
 
-from ..db.models import Photo
+from ..db.models import Person, Photo
+from .xmp import parse_people_tags, read_xmp_packet
 
 
 def _parse_exif_datetime(value: bytes) -> Optional[datetime]:
@@ -101,5 +102,12 @@ def extract_metadata(file_path: str, file_hash: str) -> Photo:
             photo.gps_longitude = deg + minutes / 60 + seconds / 3600
             if lon_ref == "W":
                 photo.gps_longitude = -photo.gps_longitude
+
+    xmp = read_xmp_packet(file_path)
+    if xmp:
+        photo.persons = [
+            Person(name=p.name, area_x=p.area_x, area_y=p.area_y, area_w=p.area_w, area_h=p.area_h)
+            for p in parse_people_tags(xmp)
+        ]
 
     return photo
