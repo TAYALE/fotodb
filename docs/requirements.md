@@ -26,14 +26,16 @@ Template:
 - **Description:** Recursively scan a given directory for supported photo files and register each one in the database.
 - **Acceptance criteria:**
   - [ ] Supports JPEG, PNG, TIFF, BMP, GIF, WebP, HEIC, RAW (CR2/NEF/ARW)
-  - [ ] Duplicate files detected by SHA-256 hash are not re-inserted
+  - [ ] Duplicate files detected by SHA-256 hash are re-inserted
   - [ ] Progress is shown during scanning
+  - [ ] Scanned directory is on nfs share
+  - [ ] Files on nfs are not te be written or edited
 - **Notes:** Implemented in `src/fotodb/scanner/scanner.py` and `cli.py scan`.
 
 ### FR-002: Extract EXIF metadata
 - **Status:** proposed
 - **Priority:** must
-- **Description:** Extract camera make/model, lens, ISO, aperture, shutter speed, focal length, GPS coordinates, and capture timestamp from each photo.
+- **Description:** Extract camera make/model, lens, ISO, aperture, shutter speed, focal length, GPS coordinates, capture timestamp on timezone and capture timestamp converted to UTC from each photo.
 - **Acceptance criteria:**
   - [ ] All listed fields populated when present in the file
   - [ ] Missing EXIF fields stored as NULL, not errors
@@ -42,10 +44,10 @@ Template:
 ### FR-003: Generate thumbnails
 - **Status:** proposed
 - **Priority:** must
-- **Description:** Create a JPEG thumbnail (max 256px) for every scanned photo and store its path in the database.
+- **Description:** Create a JPEG thumbnail (max 640px) for every scanned photo and store its path in the database.
 - **Acceptance criteria:**
-  - [ ] Thumbnail fits within 256x256 preserving aspect ratio
-  - [ ] Thumbnail path stored in `photos.thumbnail_path`
+  - [ ] Thumbnail fits within 640x640 preserving aspect ratio
+  - [ ] Thumbnail path stored in a database blob field
 - **Notes:** Implemented in `src/fotodb/thumbnail/generator.py`.
 
 ### FR-004: AI-generated photo description
@@ -71,6 +73,6 @@ Template:
 - **Priority:** must
 - **Description:** All photo records persist in a MariaDB database; re-scanning the same file updates the record instead of duplicating it.
 - **Acceptance criteria:**
-  - [ ] `docker compose up -d` starts MariaDB with schema auto-applied
+  - [ ] MariaDB with schema auto-applied is on a dedicated mariadb-server
   - [ ] Upsert on `file_path` unique key
 - **Notes:** Schema in `src/fotodb/db/schema.sql`, connection in `connection.py`.
