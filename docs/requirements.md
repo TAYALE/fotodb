@@ -96,8 +96,8 @@ Template:
 - **Acceptance criteria:**
   - [x] Restarting the scan does not re-process photos whose row exists with all enabled fields (thumbnail, description) populated
   - [x] Rows missing a thumbnail or description (when the corresponding flag is on) are re-processed
-  - [x] A progress bar shows the current file plus done/skipped counts, and each processed file is echoed with its steps
-- **Notes:** Implemented in `cli.py scan` using `is_photo_complete()` in `db/models.py`; progress via tqdm in `cli.py`.
+  - [x] Each file is echoed as an aligned `[i/total]` line with its steps and running done/skipped counts
+- **Notes:** Implemented in `cli.py scan` using `is_photo_complete()` in `db/models.py`; plain per-file progress lines (no terminal control codes).
 
 ### FR-009: Limit photos per scan run
 - **Status:** done
