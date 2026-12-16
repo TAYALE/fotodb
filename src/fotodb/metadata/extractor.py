@@ -52,15 +52,13 @@ def extract_metadata(file_path: str, file_hash: str) -> Photo:
         with Image.open(file_path) as img:
             photo.mime_type = img.format and f"image/{img.format.lower()}"
             photo.width, photo.height = img.size
-            exif_data = img._getexif() if hasattr(img, "_getexif") else None
+    except Exception:
+        pass
+
+    try:
+        exif_data = piexif.load(file_path)
     except Exception:
         exif_data = None
-
-    if exif_data is None:
-        try:
-            exif_data = piexif.load(file_path)
-        except Exception:
-            exif_data = None
 
     if exif_data:
         zeroth = exif_data.get("0th", {})
