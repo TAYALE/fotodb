@@ -1,10 +1,12 @@
 import io
 import os
 
-from PIL import Image
+from PIL import Image, ImageFile
 from dotenv import load_dotenv
 
 load_dotenv()
+
+ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 THUMBNAIL_SIZE = int(os.getenv("THUMBNAIL_SIZE", "640"))
 

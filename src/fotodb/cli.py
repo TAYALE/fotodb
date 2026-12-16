@@ -40,6 +40,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
     max_photos = None if scan_all else limit
     count = 0
     skipped = 0
+    failed = 0
     files = list(scan_photos(source_dir))
     total = len(files)
     click.echo(f"Found {total} photos in {source_dir}")
@@ -71,33 +72,42 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                 steps.append("description")
             click.echo(f"[{i:>5}/{total}] processing {name} ({', '.join(steps)})")
 
-            file_hash = compute_file_hash(file_path)
-            photo = extract_metadata(file_path, file_hash)
+            ok = False
+            try:
+                file_hash = compute_file_hash(file_path)
+                photo = extract_metadata(file_path, file_hash)
 
-            if with_thumbnails:
-                photo.thumbnail = generate_thumbnail(file_path)
+                if with_thumbnails:
+                    photo.thumbnail = generate_thumbnail(file_path)
 
-            if with_descriptions:
-                try:
-                    photo.description = generate_description(file_path)
-                except Exception as e:
-                    click.echo(f"        warning: description failed for {file_path}: {e}", err=True)
+                if with_descriptions:
+                    try:
+                        photo.description = generate_description(file_path)
+                    except Exception as e:
+                        click.echo(f"        warning: description failed for {name}: {e}", err=True)
 
-            sql, params = photo.to_insert_sql()
-            cursor.execute(sql, params)
-            cursor.execute("SELECT id FROM photos WHERE file_path = %s", (photo.file_path,))
-            photo_id = cursor.fetchone()[0]
-            cursor.execute("DELETE FROM photo_persons WHERE photo_id = %s", (photo_id,))
-            for person in photo.persons:
-                person_sql, person_params = person.to_insert_sql(photo_id)
-                cursor.execute(person_sql, person_params)
-            conn.commit()
-            cursor.close()
+                sql, params = photo.to_insert_sql()
+                cursor.execute(sql, params)
+                cursor.execute("SELECT id FROM photos WHERE file_path = %s", (photo.file_path,))
+                photo_id = cursor.fetchone()[0]
+                cursor.execute("DELETE FROM photo_persons WHERE photo_id = %s", (photo_id,))
+                for person in photo.persons:
+                    person_sql, person_params = person.to_insert_sql(photo_id)
+                    cursor.execute(person_sql, person_params)
+                conn.commit()
+                ok = True
+            except Exception as e:
+                conn.rollback()
+                failed += 1
+                click.echo(f"[{i:>5}/{total}] FAILED {name}: {e} (done={count} skipped={skipped} failed={failed})", err=True)
+            finally:
+                cursor.close()
 
-        count += 1
-        click.echo(f"[{i:>5}/{total}] done {name} (done={count} skipped={skipped})")
+        if ok:
+            count += 1
+            click.echo(f"[{i:>5}/{total}] done {name} (done={count} skipped={skipped})")
 
-    click.echo(f"Done. Processed {count} of {total} photos, skipped {skipped} already complete.")
+    click.echo(f"Done. Processed {count} of {total} photos, skipped {skipped} already complete, {failed} failed.")
 
 
 @cli.command()
