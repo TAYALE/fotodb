@@ -1,0 +1,91 @@
+import os
+import sys
+
+import click
+from dotenv import load_dotenv
+
+from .db.connection import get_connection
+from .description.generator import generate_description
+from .metadata.extractor import extract_metadata
+from .scanner.scanner import compute_file_hash, scan_photos
+from .thumbnail.generator import generate_thumbnail
+
+load_dotenv()
+
+
+@click.group()
+def cli():
+    """fotodb - Scan photos and store metadata in MariaDB."""
+
+
+@cli.command()
+@click.argument("source_dir", type=click.Path(exists=True, file_okay=False))
+@click.option("--with-descriptions", is_flag=True, help="Generate AI descriptions")
+@click.option("--with-thumbnails", is_flag=True, default=True, help="Generate thumbnails")
+def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool):
+    """Scan a directory of photos and store metadata in the database."""
+    count = 0
+    for file_path in scan_photos(source_dir):
+        file_hash = compute_file_hash(file_path)
+        photo = extract_metadata(file_path, file_hash)
+
+        if with_thumbnails:
+            photo.thumbnail_path = generate_thumbnail(file_path)
+
+        if with_descriptions:
+            try:
+                photo.description = generate_description(file_path)
+            except Exception as e:
+                click.echo(f"  Warning: description failed for {file_path}: {e}", err=True)
+
+        sql, params = photo.to_insert_sql()
+        with get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(sql, params)
+            conn.commit()
+            cursor.close()
+
+        count += 1
+        click.echo(f"  [{count}] {photo.file_name}")
+
+    click.echo(f"Done. Processed {count} photos.")
+
+
+@cli.command()
+@click.argument("photo_id", type=int)
+def show(photo_id: int):
+    """Show details for a photo by ID."""
+    with get_connection() as conn:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("SELECT * FROM photos WHERE id = %s", (photo_id,))
+        row = cursor.fetchone()
+        cursor.close()
+    if row:
+        for key, value in row.items():
+            click.echo(f"{key}: {value}")
+    else:
+        click.echo(f"No photo with ID {photo_id}")
+
+
+@cli.command()
+@click.argument("query")
+def search(query: str):
+    """Search photos by description or camera model."""
+    with get_connection() as conn:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(
+            "SELECT id, file_name, taken_at, camera_model, description FROM photos "
+            "WHERE description LIKE %s OR camera_model LIKE %s OR file_name LIKE %s",
+            (f"%{query}%", f"%{query}%", f"%{query}%"),
+        )
+        rows = cursor.fetchall()
+        cursor.close()
+    for row in rows:
+        click.echo(f"[{row['id']}] {row['file_name']} | {row['taken_at']} | {row['camera_model']}")
+        if row["description"]:
+            click.echo(f"    {row['description'][:120]}")
+    click.echo(f"{len(rows)} result(s)")
+
+
+if __name__ == "__main__":
+    cli()

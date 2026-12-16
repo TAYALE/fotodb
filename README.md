@@ -1,2 +1,79 @@
 # fotodb
-Mistral Code Vibe project to scan all my fotofiles and put metadata in a database including a thumbnail.
+
+Scan photo files and store metadata in a MariaDB database, including thumbnails and AI-generated descriptions.
+
+## Features
+
+- Recursively scans a directory for photo files (JPEG, PNG, TIFF, RAW, etc.)
+- Extracts EXIF metadata: camera make/model, lens, ISO, aperture, shutter speed, focal length, GPS, timestamp
+- Generates thumbnail images (256px JPEG)
+- Generates AI descriptions using Mistral's Pixtral vision model
+- Stores everything in MariaDB with upsert support (no duplicates)
+- CLI for scanning, searching, and viewing photo records
+
+## Project Structure
+
+```
+fotodb/
+├── docker-compose.yml          # MariaDB container
+├── pyproject.toml              # Package config + dependencies
+├── requirements.txt
+├── .env.example                # Environment template
+├── scripts/
+│   └── init_db.sh              # Manual DB init script
+├── src/fotodb/
+│   ├── cli.py                  # CLI entry point (scan, show, search)
+│   ├── config.py               # Centralized configuration
+│   ├── db/
+│   │   ├── schema.sql          # photos table definition
+│   │   ├── connection.py       # MariaDB connection pool
+│   │   └── models.py           # Photo dataclass + SQL
+│   ├── scanner/
+│   │   └── scanner.py          # Directory scanner + file hashing
+│   ├── metadata/
+│   │   └── extractor.py        # EXIF metadata extraction
+│   ├── thumbnail/
+│   │   └── generator.py        # Thumbnail generation (Pillow)
+│   └── description/
+│       └── generator.py        # AI description (Mistral Pixtral)
+└── tests/
+    └── test_models.py
+```
+
+## Setup
+
+1. Copy `.env.example` to `.env` and fill in values:
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Start MariaDB:
+   ```bash
+   docker compose up -d
+   ```
+
+3. Install the package:
+   ```bash
+   pip install -e .
+   ```
+
+## Usage
+
+Scan a directory of photos:
+```bash
+fotodb scan /path/to/photos --with-descriptions
+```
+
+Show a photo by ID:
+```bash
+fotodb show 1
+```
+
+Search photos:
+```bash
+fotodb search "sunset"
+```
+
+## Database Schema
+
+The `photos` table stores file info, EXIF metadata, generated description, and thumbnail path. See `src/fotodb/db/schema.sql`.
