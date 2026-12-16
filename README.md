@@ -6,7 +6,7 @@ Scan photo files and store metadata in a MariaDB database, including thumbnails 
 
 - Recursively scans a directory for photo files (JPEG, PNG, TIFF, RAW, etc.)
 - Extracts EXIF metadata: camera make/model, lens, ISO, aperture, shutter speed, focal length, GPS, timestamp
-- Generates thumbnail images (256px JPEG)
+- Generates thumbnail images (640px JPEG) stored as BLOB in the database
 - Generates AI descriptions using Mistral's Pixtral vision model
 - Stores everything in MariaDB with upsert support (no duplicates)
 - CLI for scanning, searching, and viewing photo records

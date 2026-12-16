@@ -46,10 +46,10 @@ Template:
 ### FR-003: Generate thumbnails
 - **Status:** proposed
 - **Priority:** must
-- **Description:** Create a JPEG thumbnail (max 640px) for every scanned photo and store its path in the database.
+- **Description:** Create a JPEG thumbnail (max 640px) for every scanned photo and store it in the database.
 - **Acceptance criteria:**
   - [ ] Thumbnail fits within 640x640 preserving aspect ratio
-  - [ ] Thumbnail path stored in a database blob field
+  - [ ] Thumbnail bytes stored in the `photos.thumbnail` LONGBLOB field
 - **Notes:** Implemented in `src/fotodb/thumbnail/generator.py`.
 
 ### FR-004: AI-generated photo description

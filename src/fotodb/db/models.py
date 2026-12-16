@@ -23,7 +23,7 @@ class Photo:
     gps_latitude: Optional[float] = None
     gps_longitude: Optional[float] = None
     description: Optional[str] = None
-    thumbnail_path: Optional[str] = None
+    thumbnail: Optional[bytes] = None
     id: Optional[int] = field(default=None)
 
     def to_insert_sql(self) -> tuple[str, tuple]:
@@ -32,7 +32,7 @@ class Photo:
                 file_path, file_name, file_size, file_hash, mime_type,
                 width, height, taken_at, camera_make, camera_model, lens_model,
                 iso, aperture, shutter_speed, focal_length,
-                gps_latitude, gps_longitude, description, thumbnail_path
+                gps_latitude, gps_longitude, description, thumbnail
             ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON DUPLICATE KEY UPDATE
                 file_size = VALUES(file_size),
@@ -51,7 +51,7 @@ class Photo:
                 gps_latitude = VALUES(gps_latitude),
                 gps_longitude = VALUES(gps_longitude),
                 description = VALUES(description),
-                thumbnail_path = VALUES(thumbnail_path)
+                thumbnail = VALUES(thumbnail)
         """
         params = (
             self.file_path, self.file_name, self.file_size, self.file_hash,
@@ -59,6 +59,6 @@ class Photo:
             self.camera_make, self.camera_model, self.lens_model,
             self.iso, self.aperture, self.shutter_speed, self.focal_length,
             self.gps_latitude, self.gps_longitude, self.description,
-            self.thumbnail_path,
+            self.thumbnail,
         )
         return sql, params

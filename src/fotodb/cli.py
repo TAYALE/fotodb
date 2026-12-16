@@ -30,7 +30,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool):
         photo = extract_metadata(file_path, file_hash)
 
         if with_thumbnails:
-            photo.thumbnail_path = generate_thumbnail(file_path)
+            photo.thumbnail = generate_thumbnail(file_path)
 
         if with_descriptions:
             try:

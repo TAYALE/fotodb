@@ -13,6 +13,5 @@ class Config:
     DB_PASSWORD = os.getenv("DB_PASSWORD", "fotodbpassword")
     MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY", "")
     PHOTO_SOURCE_DIR = os.getenv("PHOTO_SOURCE_DIR", "")
-    THUMBNAIL_DIR = os.getenv("THUMBNAIL_DIR", "./thumbnails")
-    THUMBNAIL_SIZE = int(os.getenv("THUMBNAIL_SIZE", "256"))
+    THUMBNAIL_SIZE = int(os.getenv("THUMBNAIL_SIZE", "640"))
     DESCRIPTION_MODEL = os.getenv("DESCRIPTION_MODEL", "pixtral-12b-2409")

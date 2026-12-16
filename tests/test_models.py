@@ -16,7 +16,7 @@ def test_photo_insert_sql():
         camera_make="Canon",
         camera_model="EOS R5",
         description="A sunset over the ocean",
-        thumbnail_path="/thumbnails/sunset_thumb.jpg",
+        thumbnail=b"\xff\xd8\xff jpeg-bytes",
     )
     sql, params = photo.to_insert_sql()
     assert "INSERT INTO photos" in sql

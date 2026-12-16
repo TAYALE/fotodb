@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS photos (
     gps_latitude    DECIMAL(10,8),
     gps_longitude   DECIMAL(11,8),
     description     TEXT,
-    thumbnail_path  VARCHAR(1024),
+    thumbnail       LONGBLOB,
     created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_file_hash (file_hash),
