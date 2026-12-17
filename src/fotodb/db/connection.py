@@ -40,4 +40,7 @@ def get_connection():
     try:
         yield conn
     finally:
-        conn.close()
+        try:
+            conn.close()
+        except Exception:
+            pass

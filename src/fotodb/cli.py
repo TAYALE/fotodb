@@ -44,68 +44,74 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
     files = list(scan_photos(source_dir))
     total = len(files)
     click.echo(f"Found {total} photos in {source_dir}")
-    for i, file_path in enumerate(files, 1):
-        if should_stop_processing(count, max_photos):
-            click.echo(f"Reached limit of {limit} processed photos this run "
-                       f"({skipped} skipped). Use -a / --all for a full scan.")
-            break
-        name = os.path.basename(file_path)
-        resolved = str(Path(file_path).resolve())
+    i = 0
+    try:
+        for i, file_path in enumerate(files, 1):
+            if should_stop_processing(count, max_photos):
+                click.echo(f"Reached limit of {limit} processed photos this run "
+                           f"({skipped} skipped). Use -a / --all for a full scan.")
+                break
+            name = os.path.basename(file_path)
+            resolved = str(Path(file_path).resolve())
 
-        with get_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                "SELECT thumbnail, description FROM photos WHERE file_path = %s",
-                (resolved,),
-            )
-            row = cursor.fetchone()
-            if is_photo_complete(row, with_thumbnails, with_descriptions):
-                skipped += 1
-                click.echo(f"[{i:>5}/{total}] skip {name} (already complete, done={count} skipped={skipped})")
-                cursor.close()
-                continue
+            with get_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "SELECT thumbnail, description FROM photos WHERE file_path = %s",
+                    (resolved,),
+                )
+                row = cursor.fetchone()
+                if is_photo_complete(row, with_thumbnails, with_descriptions):
+                    skipped += 1
+                    click.echo(f"[{i:>5}/{total}] skip {name} (already complete, done={count} skipped={skipped})")
+                    cursor.close()
+                    continue
 
-            steps = ["hash", "EXIF"]
-            if with_thumbnails:
-                steps.append("thumbnail")
-            if with_descriptions:
-                steps.append("description")
-            click.echo(f"[{i:>5}/{total}] processing {name} ({', '.join(steps)})")
-
-            ok = False
-            try:
-                file_hash = compute_file_hash(file_path)
-                photo = extract_metadata(file_path, file_hash)
-
+                steps = ["hash", "EXIF"]
                 if with_thumbnails:
-                    photo.thumbnail = generate_thumbnail(file_path)
-
+                    steps.append("thumbnail")
                 if with_descriptions:
-                    try:
-                        photo.description = generate_description(file_path)
-                    except Exception as e:
-                        click.echo(f"        warning: description failed for {name}: {e}", err=True)
+                    steps.append("description")
+                click.echo(f"[{i:>5}/{total}] processing {name} ({', '.join(steps)})")
 
-                sql, params = photo.to_insert_sql()
-                cursor.execute(sql, params)
-                cursor.execute("SELECT id FROM photos WHERE file_path = %s", (photo.file_path,))
-                photo_id = cursor.fetchone()[0]
-                cursor.execute("DELETE FROM photo_persons WHERE photo_id = %s", (photo_id,))
-                for person in photo.persons:
-                    person_sql, person_params = person.to_insert_sql(photo_id)
-                    cursor.execute(person_sql, person_params)
-                conn.commit()
-                ok = True
-            except Exception as e:
-                conn.rollback()
-                failed += 1
-                click.echo(f"[{i:>5}/{total}] FAILED {name}: {e} (done={count} skipped={skipped} failed={failed})", err=True)
-            finally:
-                cursor.close()
+                ok = False
+                try:
+                    file_hash = compute_file_hash(file_path)
+                    photo = extract_metadata(file_path, file_hash)
 
-        if ok:
-            count += 1
-            click.echo(f"[{i:>5}/{total}] done {name} (done={count} skipped={skipped})")
+                    if with_thumbnails:
+                        photo.thumbnail = generate_thumbnail(file_path)
+
+                    if with_descriptions:
+                        try:
+                            photo.description = generate_description(file_path)
+                        except Exception as e:
+                            click.echo(f"        warning: description failed for {name}: {e}", err=True)
+
+                    sql, params = photo.to_insert_sql()
+                    cursor.execute(sql, params)
+                    cursor.execute("SELECT id FROM photos WHERE file_path = %s", (photo.file_path,))
+                    photo_id = cursor.fetchone()[0]
+                    cursor.execute("DELETE FROM photo_persons WHERE photo_id = %s", (photo_id,))
+                    for person in photo.persons:
+                        person_sql, person_params = person.to_insert_sql(photo_id)
+                        cursor.execute(person_sql, person_params)
+                    conn.commit()
+                    ok = True
+                except Exception as e:
+                    conn.rollback()
+                    failed += 1
+                    click.echo(f"[{i:>5}/{total}] FAILED {name}: {e} (done={count} skipped={skipped} failed={failed})", err=True)
+                finally:
+                    cursor.close()
+
+            if ok:
+                count += 1
+                click.echo(f"[{i:>5}/{total}] done {name} (done={count} skipped={skipped})")
+    except KeyboardInterrupt:
+        click.echo(f"\nInterrupted at [{i}/{total}]. Re-run the same command to resume "
+                   f"(done={count} skipped={skipped} failed={failed}).")
+        return
 
     click.echo(f"Done. Processed {count} of {total} photos, skipped {skipped} already complete, {failed} failed.")
 
