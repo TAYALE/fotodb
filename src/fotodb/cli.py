@@ -44,8 +44,7 @@ def cli():
               help="Delete all records from photos/photo_persons/photo_subjects before scanning")
 @click.option("--quick", is_flag=True,
               help="Quickscan: store only file_name, file_path and file_hash")
-@click.pass_context
-def scan(ctx: click.Context, source_dir: str, with_descriptions: bool, with_thumbnails: bool,
+def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
          limit: int, scan_all: bool, reset: bool, quick: bool):
     """Scan a directory of photos and store metadata in the database.
 
@@ -83,9 +82,6 @@ def scan(ctx: click.Context, source_dir: str, with_descriptions: bool, with_thum
     if not os.path.isdir(source_dir):
         raise click.UsageError(f"Not a directory: {source_dir}")
 
-    if reset and not scan_all and ctx.get_parameter_source("limit").name == "DEFAULT":
-        scan_all = True
-        click.echo("Reset: running a full scan (no limit); pass -n to cap it.")
     max_photos = None if scan_all else limit
     count = 0
     skipped = 0
