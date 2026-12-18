@@ -125,11 +125,12 @@ Template:
 ### FR-011: Reset option for a clean restart
 - **Status:** done
 - **Priority:** should
-- **Description:** The scan command gets a `--reset` option that deletes all records from both tables (`photos` and `photo_persons`) before scanning, so a run can start from scratch — handy when file locations change or earlier results are not what was wanted. Deletion must respect the foreign key (`photo_persons` first, or rely on `ON DELETE CASCADE`).
+- **Description:** The scan command gets a `--reset` option that deletes all records from both tables (`photos` and `photo_persons`) after a confirmation prompt, then exits — no scan is started and no SOURCE_DIR is required. Handy when file locations change or earlier results are not what was wanted. Deletion respects the foreign keys (`photo_subjects`/`photo_persons` first).
 - **Acceptance criteria:**
-  - [x] `fotodb scan <dir> --reset` empties `photos`, `photo_persons` and `photo_subjects` before processing
+  - [x] `fotodb scan --reset` (no SOURCE_DIR needed) asks for confirmation, then empties `photos`, `photo_persons` and `photo_subjects` and exits without scanning
+  - [x] Declining the confirmation aborts without deleting anything
   - [x] Without `--reset`, existing records are kept and the restart logic (FR-008) applies
-  - [x] The reset is confirmed/logged in the output (row count deleted)
+  - [x] The reset is confirmed/logged in the output (row counts deleted)
 
 ### FR-012: Quickscan option
 - **Status:** done
