@@ -52,7 +52,7 @@ def parse_ai_response(text: str) -> tuple[str, list[str]]:
             pass
     # fallback: salvage fields with regex when the JSON is malformed
     desc_match = re.search(r'"description"\s*:\s*"((?:[^"\\]|\\.)*)"', text, re.DOTALL)
-    subj_match = re.search(r'"subjects"\s*:\s*\[(.*?)\]', text, re.DOTALL)
+    subj_match = re.search(r'"subjects"\s*:\s*\[(.*?)(?:\]|$)', text, re.DOTALL)
     description = desc_match.group(1).replace('\\"', '"').strip() if desc_match else ""
     subjects = []
     if subj_match:
