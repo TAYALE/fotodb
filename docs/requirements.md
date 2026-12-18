@@ -121,3 +121,12 @@ Template:
   - [x] Each photo in the HTML shows thumbnail image, file name, taken_at, camera, EXIF summary, description, and the people (names + face area) from `photo_persons`
   - [x] The HTML file is self-contained (no external resources) and opens in any browser
 - **Notes:** `export` command in `cli.py`; rendering in `export/html.py` (thumbnails embedded via `data:image/jpeg;base64,...`). Filter on the photo selection to be added to `fetch_photos()` later.
+
+### FR-011: Reset option for a clean restart
+- **Status:** proposed
+- **Priority:** should
+- **Description:** The scan command gets a `--reset` option that deletes all records from both tables (`photos` and `photo_persons`) before scanning, so a run can start from scratch — handy when file locations change or earlier results are not what was wanted. Deletion must respect the foreign key (`photo_persons` first, or rely on `ON DELETE CASCADE`).
+- **Acceptance criteria:**
+  - [ ] `fotodb scan <dir> --reset` empties `photos` and `photo_persons` before processing
+  - [ ] Without `--reset`, existing records are kept and the restart logic (FR-008) applies
+  - [ ] The reset is confirmed/logged in the output (row counts deleted)
