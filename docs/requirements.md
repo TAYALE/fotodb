@@ -128,6 +128,7 @@ Template:
 - **Description:** The scan command gets a `--reset` option that deletes all records from both tables (`photos` and `photo_persons`) before scanning, so a run can start from scratch — handy when file locations change or earlier results are not what was wanted. Deletion must respect the foreign key (`photo_persons` first, or rely on `ON DELETE CASCADE`).
 - **Acceptance criteria:**
   - [x] `fotodb scan <dir> --reset` empties `photos`, `photo_persons` and `photo_subjects` before processing
+  - [x] `--reset` implies a full scan (no limit) unless `-n` is given explicitly
   - [x] Without `--reset`, existing records are kept and the restart logic (FR-008) applies
   - [x] The reset is confirmed/logged in the output (row count deleted)
 
