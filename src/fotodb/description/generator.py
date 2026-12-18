@@ -9,7 +9,7 @@ from mistralai import Mistral
 load_dotenv()
 
 MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY")
-MODEL = os.getenv("MISTRAL_MODEL", "pixtral-12b-2409")
+MODEL = os.getenv("MISTRAL_MODEL", "ministral-14b-latest")
 
 PROMPT = (
     "Beschrijf deze foto in het Nederlands in 2-3 zinnen. Focus op het hoofdonderwerp, "
