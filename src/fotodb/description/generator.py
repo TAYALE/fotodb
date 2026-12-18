@@ -1,52 +1,56 @@
 import base64
+import json
 import os
-from pathlib import Path
+import re
 
 from dotenv import load_dotenv
 from mistralai import Mistral
 
 load_dotenv()
 
-_client = None
+MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY")
+MODEL = os.getenv("MISTRAL_MODEL", "pixtral-12b-2409")
+
+PROMPT = (
+    "Beschrijf deze foto in het Nederlands in 2-3 zinnen. Focus op het hoofdonderwerp, "
+    "de omgeving en de sfeer. "
+    "Geef daarnaast een lijst van onderwerpen die op de foto te zien zijn, bijvoorbeeld: "
+    "mens, hond, kat, fiets, auto, maar ook bergen, kerk, strand. "
+    "Als je een bekend herkenningspunt (landmark) herkent, neem dit dan ook op als onderwerp. "
+    'Antwoord ALLEEN met JSON in dit formaat: {"description": "...", "subjects": ["...", "..."]}'
+)
 
 
-def _get_client() -> Mistral:
-    global _client
-    if _client is None:
-        api_key = os.getenv("MISTRAL_API_KEY")
-        if not api_key:
-            raise ValueError("MISTRAL_API_KEY not set in environment")
-        _client = Mistral(api_key=api_key)
-    return _client
+def parse_ai_response(text: str) -> tuple[str, list[str]]:
+    text = text.strip()
+    match = re.search(r"\{.*\}", text, re.DOTALL)
+    if match:
+        try:
+            data = json.loads(match.group(0))
+            description = str(data.get("description", "")).strip()
+            subjects = [str(s).strip().lower() for s in data.get("subjects", []) if str(s).strip()]
+            if description or subjects:
+                return description, subjects
+        except (json.JSONDecodeError, AttributeError):
+            pass
+    return text, []
 
 
-def _encode_image(file_path: str) -> str:
+def generate_description(file_path: str) -> tuple[str, list[str]]:
+    """Returns (dutch description, list of subjects) for the photo."""
     with open(file_path, "rb") as f:
-        return base64.b64encode(f.read()).decode("ascii")
-
-
-def generate_description(file_path: str, model: str = "pixtral-12b-2409") -> str:
-    client = _get_client()
-    image_b64 = _encode_image(file_path)
-    ext = Path(file_path).suffix.lower().lstrip(".")
-    mime = f"image/{ext if ext != 'jpg' else 'jpeg'}"
-
+        img_b64 = base64.b64encode(f.read()).decode("ascii")
+    client = Mistral(api_key=MISTRAL_API_KEY)
     response = client.chat.complete(
-        model=model,
+        model=MODEL,
         messages=[
             {
                 "role": "user",
                 "content": [
-                    {
-                        "type": "text",
-                        "text": "Describe this photo in detail. Include the subject, setting, lighting, colors, mood, and any notable elements. Keep it under 100 words.",
-                    },
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": f"data:{mime};base64,{image_b64}"},
-                    },
+                    {"type": "text", "text": PROMPT},
+                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{img_b64}"}},
                 ],
             }
         ],
     )
-    return response.choices[0].message.content.strip()
+    return parse_ai_response(response.choices[0].message.content)

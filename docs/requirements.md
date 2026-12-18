@@ -123,29 +123,29 @@ Template:
 - **Notes:** `export` command in `cli.py`; rendering in `export/html.py` (thumbnails embedded via `data:image/jpeg;base64,...`). Filter on the photo selection to be added to `fetch_photos()` later.
 
 ### FR-011: Reset option for a clean restart
-- **Status:** proposed
+- **Status:** done
 - **Priority:** should
 - **Description:** The scan command gets a `--reset` option that deletes all records from both tables (`photos` and `photo_persons`) before scanning, so a run can start from scratch — handy when file locations change or earlier results are not what was wanted. Deletion must respect the foreign key (`photo_persons` first, or rely on `ON DELETE CASCADE`).
 - **Acceptance criteria:**
-  - [ ] `fotodb scan <dir> --reset` empties `photos` and `photo_persons` before processing
-  - [ ] Without `--reset`, existing records are kept and the restart logic (FR-008) applies
-  - [ ] The reset is confirmed/logged in the output (row counts deleted)
+  - [x] `fotodb scan <dir> --reset` empties `photos`, `photo_persons` and `photo_subjects` before processing
+  - [x] Without `--reset`, existing records are kept and the restart logic (FR-008) applies
+  - [x] The reset is confirmed/logged in the output (row count deleted)
 
 ### FR-012: Quickscan option
-- **Status:** proposed
+- **Status:** done
 - **Priority:** should
 - **Description:** A `--quick` option on scan stores only `file_name`, `file_path` and `file_hash` per photo — no EXIF, thumbnail, description, or people tags. Useful for a fast first pass over a large archive. Quick rows count as incomplete under FR-008, so a later normal scan fills in the missing fields.
 - **Acceptance criteria:**
-  - [ ] `fotodb scan <dir> --quick` inserts only file_name, file_path, file_hash (all other fields NULL)
-  - [ ] A later `fotodb scan <dir>` (without --quick) re-processes quick rows and fills in the missing fields
+  - [x] `fotodb scan <dir> --quick` inserts only file_name, file_path, file_hash (all other fields NULL)
+  - [x] A later `fotodb scan <dir>` (without --quick) re-processes quick rows and fills in the missing fields
 
 ### FR-013: Dutch description + subject list (incl. landmarks)
-- **Status:** proposed
+- **Status:** done
 - **Priority:** must
 - **Description:** The AI description must be in Dutch, and in addition a list of subjects visible in the photo must be stored — e.g. human, dog, cat, bike, car, but also mountains, church, beach. If possible, recognise a landmark and add it as a subject. Subjects are stored per photo so photos can be searched by subject.
 - **Acceptance criteria:**
-  - [ ] `description` is generated in Dutch
-  - [ ] Subjects stored in a `photo_subjects` table (`photo_id`, `subject`) with FK cascade, one row per detected subject
-  - [ ] Landmarks recognised by the vision model are included as subjects
-  - [ ] `fotodb search <subject>` finds photos by subject (join on `photo_subjects`)
+  - [x] `description` is generated in Dutch
+  - [x] Subjects stored in a `photo_subjects` table (`photo_id`, `subject`) with FK cascade, one row per detected subject
+  - [x] Landmarks recognised by the vision model are included as subjects (asked in the prompt)
+  - [x] `fotodb search <subject>` finds photos by subject (join on `photo_subjects`)
 - **Notes:** Prompt change in `description/generator.py`; schema addition in `db/schema.sql`; subject insert in `cli.py`; search extended like FR-007.

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from src.fotodb.db.models import Person, Photo, is_photo_complete, should_stop_processing
+from src.fotodb.db.models import Person, Photo, Subject, is_photo_complete, should_stop_processing
 
 
 def test_photo_insert_sql():
@@ -57,3 +57,10 @@ def test_person_insert_sql():
     sql, params = person.to_insert_sql(42)
     assert "INSERT INTO photo_persons" in sql
     assert params == (42, "Alice Smith", 0.25, 0.3, 0.1, 0.12)
+
+
+def test_subject_insert_sql():
+    subject = Subject(name="hond")
+    sql, params = subject.to_insert_sql(7)
+    assert "INSERT INTO photo_subjects" in sql
+    assert params == (7, "hond")

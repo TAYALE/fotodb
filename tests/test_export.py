@@ -21,6 +21,7 @@ def _sample_photo():
         "persons": [
             {"photo_id": 1, "name": "Alice Smith", "area_x": 0.25, "area_y": 0.3, "area_w": 0.1, "area_h": 0.12},
         ],
+        "subjects": ["hond", "strand"],
     }
 
 
@@ -30,6 +31,7 @@ def test_render_html_embeds_thumbnail_and_escapes():
     assert "sunset &lt;b&gt;.jpg" in page
     assert "A sunset over the ocean" in page
     assert "Alice Smith" in page
+    assert "hond, strand" in page
     assert "EOS R5" in page
     assert "1 photos" in page
 

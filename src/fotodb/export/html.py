@@ -41,6 +41,7 @@ CARD = """<div class="card">
 </div>
 <div class="desc">{description}</div>
 <div class="persons">{persons}</div>
+<div class="persons">onderwerpen: {subjects}</div>
 </div>"""
 
 
@@ -59,6 +60,7 @@ def fetch_photos(max_photos: Optional[int]) -> list[dict]:
         cursor.execute(sql, params)
         photos = cursor.fetchall()
         persons = []
+        subjects = []
         if photos:
             ids = [p["id"] for p in photos]
             placeholders = ",".join(["%s"] * len(ids))
@@ -68,12 +70,23 @@ def fetch_photos(max_photos: Optional[int]) -> list[dict]:
                 ids,
             )
             persons = cursor.fetchall()
+            cursor.execute(
+                "SELECT photo_id, subject FROM photo_subjects "
+                f"WHERE photo_id IN ({placeholders})",
+                ids,
+            )
+            subjects = cursor.fetchall()
         cursor.close()
     by_photo: dict[int, list] = {}
     for p in persons:
         by_photo.setdefault(p["photo_id"], []).append(p)
     for photo in photos:
         photo["persons"] = by_photo.get(photo["id"], [])
+    by_subject: dict[int, list] = {}
+    for s in subjects:
+        by_subject.setdefault(s["photo_id"], []).append(s["subject"])
+    for photo in photos:
+        photo["subjects"] = by_subject.get(photo["id"], [])
     return photos
 
 
@@ -112,6 +125,7 @@ def render_html(photos: list[dict]) -> str:
             gps=_esc(gps),
             description=_esc(p.get("description")),
             persons=_esc(persons),
+            subjects=_esc(", ".join(p.get("subjects", []))),
         ))
     return PAGE.format(count=len(photos), cards="\n".join(cards))
 

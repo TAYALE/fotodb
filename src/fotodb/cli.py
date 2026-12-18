@@ -7,7 +7,7 @@ import click
 from dotenv import load_dotenv
 
 from .db.connection import get_connection
-from .db.models import is_photo_complete, should_stop_processing
+from .db.models import Photo, Subject, is_photo_complete, should_stop_processing
 from .description.generator import generate_description
 from .export.html import export_photos_html
 from .metadata.extractor import extract_metadata
@@ -30,8 +30,12 @@ def cli():
               help="Max number of photos to process this run")
 @click.option("--all", "-a", "scan_all", is_flag=True,
               help="Full scan: process all photos (no limit)")
+@click.option("--reset", is_flag=True,
+              help="Delete all records from photos/photo_persons/photo_subjects before scanning")
+@click.option("--quick", is_flag=True,
+              help="Quickscan: store only file_name, file_path and file_hash")
 def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
-         limit: int, scan_all: bool):
+         limit: int, scan_all: bool, reset: bool, quick: bool):
     """Scan a directory of photos and store metadata in the database.
 
     Restartable: photos already complete in the database are skipped.
@@ -41,6 +45,19 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
     count = 0
     skipped = 0
     failed = 0
+
+    if reset:
+        with get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) FROM photos")
+            n_photos = cursor.fetchone()[0]
+            cursor.execute("DELETE FROM photo_subjects")
+            cursor.execute("DELETE FROM photo_persons")
+            cursor.execute("DELETE FROM photos")
+            conn.commit()
+            cursor.close()
+        click.echo(f"Reset: deleted {n_photos} photos and all person/subject tags.")
+
     files = list(scan_photos(source_dir))
     total = len(files)
     click.echo(f"Found {total} photos in {source_dir}")
@@ -61,30 +78,34 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                     (resolved,),
                 )
                 row = cursor.fetchone()
-                if is_photo_complete(row, with_thumbnails, with_descriptions):
+                if is_photo_complete(row, with_thumbnails and not quick, with_descriptions and not quick):
                     skipped += 1
                     click.echo(f"[{i:>5}/{total}] skip {name} (already complete, done={count} skipped={skipped})")
                     cursor.close()
                     continue
 
-                steps = ["hash", "EXIF"]
-                if with_thumbnails:
+                steps = ["hash"] if quick else ["hash", "EXIF"]
+                if with_thumbnails and not quick:
                     steps.append("thumbnail")
-                if with_descriptions:
+                if with_descriptions and not quick:
                     steps.append("description")
                 click.echo(f"[{i:>5}/{total}] processing {name} ({', '.join(steps)})")
 
                 ok = False
                 try:
                     file_hash = compute_file_hash(file_path)
-                    photo = extract_metadata(file_path, file_hash)
+                    if quick:
+                        photo = Photo(file_path=resolved, file_name=name, file_hash=file_hash)
+                    else:
+                        photo = extract_metadata(file_path, file_hash)
 
-                    if with_thumbnails:
+                    if with_thumbnails and not quick:
                         photo.thumbnail = generate_thumbnail(file_path)
 
-                    if with_descriptions:
+                    if with_descriptions and not quick:
                         try:
-                            photo.description = generate_description(file_path)
+                            photo.description, subjects = generate_description(file_path)
+                            photo.subjects = [Subject(name=s) for s in subjects]
                         except Exception as e:
                             click.echo(f"        warning: description failed for {name}: {e}", err=True)
 
@@ -96,6 +117,10 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                     for person in photo.persons:
                         person_sql, person_params = person.to_insert_sql(photo_id)
                         cursor.execute(person_sql, person_params)
+                    cursor.execute("DELETE FROM photo_subjects WHERE photo_id = %s", (photo_id,))
+                    for subject in photo.subjects:
+                        subject_sql, subject_params = subject.to_insert_sql(photo_id)
+                        cursor.execute(subject_sql, subject_params)
                     conn.commit()
                     ok = True
                 except Exception as e:
@@ -148,15 +173,17 @@ def show(photo_id: int):
 @cli.command()
 @click.argument("query")
 def search(query: str):
-    """Search photos by description, camera model, file name, or person name."""
+    """Search photos by description, camera model, file name, person name, or subject."""
     with get_connection() as conn:
         cursor = conn.cursor(dictionary=True)
         cursor.execute(
             "SELECT DISTINCT p.id, p.file_name, p.taken_at, p.camera_model, p.description "
-            "FROM photos p LEFT JOIN photo_persons pp ON pp.photo_id = p.id "
+            "FROM photos p "
+            "LEFT JOIN photo_persons pp ON pp.photo_id = p.id "
+            "LEFT JOIN photo_subjects ps ON ps.photo_id = p.id "
             "WHERE p.description LIKE %s OR p.camera_model LIKE %s OR p.file_name LIKE %s "
-            "OR pp.name LIKE %s",
-            (f"%{query}%", f"%{query}%", f"%{query}%", f"%{query}%"),
+            "OR pp.name LIKE %s OR ps.subject LIKE %s",
+            (f"%{query}%", f"%{query}%", f"%{query}%", f"%{query}%", f"%{query}%"),
         )
         rows = cursor.fetchall()
         cursor.close()

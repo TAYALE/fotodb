@@ -26,6 +26,7 @@ class Photo:
     thumbnail: Optional[bytes] = None
     id: Optional[int] = field(default=None)
     persons: list = field(default_factory=list)
+    subjects: list = field(default_factory=list)
 
     def to_insert_sql(self) -> tuple[str, tuple]:
         sql = """
@@ -96,3 +97,12 @@ class Person:
             "VALUES (%s, %s, %s, %s, %s, %s)"
         )
         return sql, (photo_id, self.name, self.area_x, self.area_y, self.area_w, self.area_h)
+
+
+@dataclass
+class Subject:
+    name: str
+
+    def to_insert_sql(self, photo_id: int) -> tuple[str, tuple]:
+        sql = "INSERT INTO photo_subjects (photo_id, subject) VALUES (%s, %s)"
+        return sql, (photo_id, self.name)
