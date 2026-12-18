@@ -1,6 +1,7 @@
 import os
 import os
 import sys
+import time
 from pathlib import Path
 
 import click
@@ -15,6 +16,15 @@ from .scanner.scanner import compute_file_hash, scan_photos
 from .thumbnail.generator import generate_thumbnail
 
 load_dotenv()
+
+
+def ascii_bar(done: int, total: int, width: int = 30) -> str:
+    """Plain-text progress bar that renders in any terminal."""
+    if total <= 0:
+        return "[" + "-" * width + "]"
+    frac = min(done / total, 1.0)
+    filled = int(width * frac)
+    return "[" + "#" * filled + "-" * (width - filled) + "]"
 
 
 @click.group()
@@ -61,11 +71,13 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
     files = list(scan_photos(source_dir))
     total = len(files)
     click.echo(f"Found {total} photos in {source_dir}")
+    run_start = time.perf_counter()
     i = 0
     try:
         for i, file_path in enumerate(files, 1):
+            bar = ascii_bar(i - 1, total)
             if should_stop_processing(count, max_photos):
-                click.echo(f"Reached limit of {limit} processed photos this run "
+                click.echo(f"{bar} Reached limit of {limit} processed photos this run "
                            f"({skipped} skipped). Use -a / --all for a full scan.")
                 break
             name = os.path.basename(file_path)
@@ -80,7 +92,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                 row = cursor.fetchone()
                 if is_photo_complete(row, with_thumbnails and not quick, with_descriptions and not quick):
                     skipped += 1
-                    click.echo(f"[{i:>5}/{total}] skip {name} (already complete, done={count} skipped={skipped})")
+                    click.echo(f"{bar} [{i:>5}/{total}] skip {name} (already complete, done={count} skipped={skipped})")
                     cursor.close()
                     continue
 
@@ -89,9 +101,10 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                     steps.append("thumbnail")
                 if with_descriptions and not quick:
                     steps.append("description")
-                click.echo(f"[{i:>5}/{total}] processing {name} ({', '.join(steps)})")
+                click.echo(f"{bar} [{i:>5}/{total}] processing {name} ({', '.join(steps)})")
 
                 ok = False
+                file_start = time.perf_counter()
                 try:
                     file_hash = compute_file_hash(file_path)
                     if quick:
@@ -126,19 +139,23 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                 except Exception as e:
                     conn.rollback()
                     failed += 1
-                    click.echo(f"[{i:>5}/{total}] FAILED {name}: {e} (done={count} skipped={skipped} failed={failed})", err=True)
+                    click.echo(f"{bar} [{i:>5}/{total}] FAILED {name}: {e} (done={count} skipped={skipped} failed={failed})", err=True)
                 finally:
                     cursor.close()
 
             if ok:
                 count += 1
-                click.echo(f"[{i:>5}/{total}] done {name} (done={count} skipped={skipped})")
+                elapsed = time.perf_counter() - file_start
+                click.echo(f"{bar} [{i:>5}/{total}] done {name} in {elapsed:.1f}s (done={count} skipped={skipped})")
     except KeyboardInterrupt:
         click.echo(f"\nInterrupted at [{i}/{total}]. Re-run the same command to resume "
                    f"(done={count} skipped={skipped} failed={failed}).")
         return
 
-    click.echo(f"Done. Processed {count} of {total} photos, skipped {skipped} already complete, {failed} failed.")
+    total_elapsed = time.perf_counter() - run_start
+    avg = total_elapsed / count if count else 0.0
+    click.echo(f"Done. Processed {count} of {total} photos in {total_elapsed:.1f}s "
+               f"(avg {avg:.1f}s/photo), skipped {skipped} already complete, {failed} failed.")
 
 
 @cli.command()
