@@ -96,8 +96,8 @@ Template:
 - **Acceptance criteria:**
   - [x] Restarting the scan does not re-process photos whose row exists with all enabled fields (thumbnail, description) populated
   - [x] Rows missing a thumbnail or description (when the corresponding flag is on) are re-processed
-  - [x] A progress bar shows the current file plus done/skipped counts, and each processed file is echoed with its steps
-- **Notes:** Implemented in `cli.py scan` using `is_photo_complete()` in `db/models.py`; progress via tqdm in `cli.py`.
+  - [x] Each file is echoed as an aligned `[i/total]` line with its steps and running done/skipped counts
+- **Notes:** Implemented in `cli.py scan` using `is_photo_complete()` in `db/models.py`; plain per-file progress lines (no terminal control codes).
 
 ### FR-009: Limit photos per scan run
 - **Status:** done
@@ -109,3 +109,43 @@ Template:
   - [x] `fotodb scan <dir> -a` processes all photos (no limit)
   - [x] Already-complete (skipped) photos do not count toward the limit; the run stops after the limit of newly processed photos
 - **Notes:** Implemented in `cli.py scan` via `--limit/-n` (default 10) and `--all/-a`.
+
+### FR-010: Static HTML export
+- **Status:** done
+- **Priority:** should
+- **Description:** Create a static HTML file containing the data from both tables (`photos` and `photo_persons`), with each thumbnail visible (embedded as base64 data URI from the `thumbnail` BLOB). The export command takes `--limit/-n` (default **500**) and `-a/--all` to include all photos. A filter on the selection will be added later.
+- **Acceptance criteria:**
+  - [x] `fotodb export report.html` writes at most 500 photos (default)
+  - [x] `fotodb export report.html -n 50` writes at most 50 photos
+  - [x] `fotodb export report.html -a` includes all photos
+  - [x] Each photo in the HTML shows thumbnail image, file name, taken_at, camera, EXIF summary, description, and the people (names + face area) from `photo_persons`
+  - [x] The HTML file is self-contained (no external resources) and opens in any browser
+- **Notes:** `export` command in `cli.py`; rendering in `export/html.py` (thumbnails embedded via `data:image/jpeg;base64,...`). Filter on the photo selection to be added to `fetch_photos()` later.
+
+### FR-011: Reset option for a clean restart
+- **Status:** done
+- **Priority:** should
+- **Description:** The scan command gets a `--reset` option that deletes all records from both tables (`photos` and `photo_persons`) before scanning, so a run can start from scratch — handy when file locations change or earlier results are not what was wanted. Deletion must respect the foreign key (`photo_persons` first, or rely on `ON DELETE CASCADE`).
+- **Acceptance criteria:**
+  - [x] `fotodb scan <dir> --reset` empties `photos`, `photo_persons` and `photo_subjects` before processing
+  - [x] Without `--reset`, existing records are kept and the restart logic (FR-008) applies
+  - [x] The reset is confirmed/logged in the output (row count deleted)
+
+### FR-012: Quickscan option
+- **Status:** done
+- **Priority:** should
+- **Description:** A `--quick` option on scan stores only `file_name`, `file_path` and `file_hash` per photo — no EXIF, thumbnail, description, or people tags. Useful for a fast first pass over a large archive. Quick rows count as incomplete under FR-008, so a later normal scan fills in the missing fields.
+- **Acceptance criteria:**
+  - [x] `fotodb scan <dir> --quick` inserts only file_name, file_path, file_hash (all other fields NULL)
+  - [x] A later `fotodb scan <dir>` (without --quick) re-processes quick rows and fills in the missing fields
+
+### FR-013: Dutch description + subject list (incl. landmarks)
+- **Status:** done
+- **Priority:** must
+- **Description:** The AI description must be in Dutch, and in addition a list of subjects visible in the photo must be stored — e.g. human, dog, cat, bike, car, but also mountains, church, beach. If possible, recognise a landmark and add it as a subject. Subjects are stored per photo so photos can be searched by subject.
+- **Acceptance criteria:**
+  - [x] `description` is generated in Dutch
+  - [x] Subjects stored in a `photo_subjects` table (`photo_id`, `subject`) with FK cascade, one row per detected subject
+  - [x] Landmarks recognised by the vision model are included as subjects (asked in the prompt)
+  - [x] `fotodb search <subject>` finds photos by subject (join on `photo_subjects`)
+- **Notes:** Prompt change in `description/generator.py`; schema addition in `db/schema.sql`; subject insert in `cli.py`; search extended like FR-007.

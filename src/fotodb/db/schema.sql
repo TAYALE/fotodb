@@ -41,3 +41,12 @@ CREATE TABLE IF NOT EXISTS photo_persons (
     INDEX idx_person_name (name),
     INDEX idx_person_photo (photo_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS photo_subjects (
+    id        BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    photo_id  BIGINT UNSIGNED NOT NULL,
+    subject   VARCHAR(100) NOT NULL,
+    CONSTRAINT fk_subjects_photo FOREIGN KEY (photo_id) REFERENCES photos(id) ON DELETE CASCADE,
+    INDEX idx_subject_name (subject),
+    INDEX idx_subject_photo (photo_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
