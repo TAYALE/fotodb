@@ -14,26 +14,52 @@ MODEL = os.getenv("MISTRAL_MODEL", "ministral-14b-latest")
 PROMPT = (
     "Beschrijf deze foto in het Nederlands in 2-3 zinnen. Focus op het hoofdonderwerp, "
     "de omgeving en de sfeer. "
-    "Geef daarnaast een lijst van onderwerpen die op de foto te zien zijn, bijvoorbeeld: "
-    "mens, hond, kat, fiets, auto, maar ook bergen, kerk, strand. "
-    "Als je een bekend herkenningspunt (landmark) herkent, neem dit dan ook op als onderwerp. "
+    "Geef daarnaast een lijst van KORTE onderwerpen (labels van maximaal 4 woorden, bv. "
+    "'mens', 'hond', 'berg', 'kerk', 'strand') die op de foto te zien zijn. "
+    "Als je een bekend herkenningspunt (landmark) herkent, neem dit op als label. "
+    "Maximaal 15 onderwerpen. "
     'Antwoord ALLEEN met JSON in dit formaat: {"description": "...", "subjects": ["...", "..."]}'
 )
 
+MAX_SUBJECTS = 15
+MAX_SUBJECT_LEN = 100
+
+
+def _sanitize_subjects(subjects) -> list[str]:
+    out = []
+    for s in subjects:
+        s = str(s).strip().lower()[:MAX_SUBJECT_LEN]
+        if s and s not in out:
+            out.append(s)
+        if len(out) >= MAX_SUBJECTS:
+            break
+    return out
+
 
 def parse_ai_response(text: str) -> tuple[str, list[str]]:
-    text = text.strip()
+    text = text.strip().strip("`")
+    if text.startswith("json"):
+        text = text[4:].strip()
     match = re.search(r"\{.*\}", text, re.DOTALL)
     if match:
         try:
             data = json.loads(match.group(0))
             description = str(data.get("description", "")).strip()
-            subjects = [str(s).strip().lower() for s in data.get("subjects", []) if str(s).strip()]
+            subjects = _sanitize_subjects(data.get("subjects", []))
             if description or subjects:
                 return description, subjects
         except (json.JSONDecodeError, AttributeError):
             pass
-    return text, []
+    # fallback: salvage fields with regex when the JSON is malformed
+    desc_match = re.search(r'"description"\s*:\s*"((?:[^"\\]|\\.)*)"', text, re.DOTALL)
+    subj_match = re.search(r'"subjects"\s*:\s*\[(.*?)\]', text, re.DOTALL)
+    description = desc_match.group(1).replace('\\"', '"').strip() if desc_match else ""
+    subjects = []
+    if subj_match:
+        subjects = _sanitize_subjects(re.findall(r'"((?:[^"\\]|\\.)*)"', subj_match.group(1)))
+    if not description:
+        description = re.sub(r"```json|```", "", text).strip()
+    return description, subjects
 
 
 def generate_description(file_path: str) -> tuple[str, list[str]]:
