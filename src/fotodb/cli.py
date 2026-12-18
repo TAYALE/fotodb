@@ -33,7 +33,7 @@ def cli():
 
 
 @cli.command()
-@click.argument("source_dir", type=click.Path(exists=True, file_okay=False))
+@click.argument("source_dir", required=False)
 @click.option("--with-descriptions", is_flag=True, help="Generate AI descriptions")
 @click.option("--with-thumbnails", is_flag=True, default=True, help="Generate thumbnails")
 @click.option("--limit", "-n", type=int, default=10, show_default=True,
@@ -52,6 +52,37 @@ def scan(ctx: click.Context, source_dir: str, with_descriptions: bool, with_thum
     Restartable: photos already complete in the database are skipped.
     Processes at most --limit photos per run (default 10); use -a for all.
     """
+    if reset:
+        with get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) FROM photos")
+            n_photos = cursor.fetchone()[0]
+            cursor.execute("SELECT COUNT(*) FROM photo_persons")
+            n_persons = cursor.fetchone()[0]
+            cursor.execute("SELECT COUNT(*) FROM photo_subjects")
+            n_subjects = cursor.fetchone()[0]
+            cursor.close()
+        if not click.confirm(
+            f"Delete ALL records ({n_photos} photos, {n_persons} person tags, "
+            f"{n_subjects} subject tags)? This cannot be undone."
+        ):
+            click.echo("Aborted. Nothing was deleted.")
+            return
+        with get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM photo_subjects")
+            cursor.execute("DELETE FROM photo_persons")
+            cursor.execute("DELETE FROM photos")
+            conn.commit()
+            cursor.close()
+        click.echo(f"Reset: deleted {n_photos} photos and all person/subject tags.")
+        return
+
+    if not source_dir:
+        raise click.UsageError("SOURCE_DIR is required unless --reset is used.")
+    if not os.path.isdir(source_dir):
+        raise click.UsageError(f"Not a directory: {source_dir}")
+
     if reset and not scan_all and ctx.get_parameter_source("limit").name == "DEFAULT":
         scan_all = True
         click.echo("Reset: running a full scan (no limit); pass -n to cap it.")
@@ -59,18 +90,6 @@ def scan(ctx: click.Context, source_dir: str, with_descriptions: bool, with_thum
     count = 0
     skipped = 0
     failed = 0
-
-    if reset:
-        with get_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute("SELECT COUNT(*) FROM photos")
-            n_photos = cursor.fetchone()[0]
-            cursor.execute("DELETE FROM photo_subjects")
-            cursor.execute("DELETE FROM photo_persons")
-            cursor.execute("DELETE FROM photos")
-            conn.commit()
-            cursor.close()
-        click.echo(f"Reset: deleted {n_photos} photos and all person/subject tags.")
 
     files = list(scan_photos(source_dir))
     total = len(files)
