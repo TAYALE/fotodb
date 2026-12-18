@@ -193,15 +193,33 @@ def export(output: str, limit: int, export_all: bool):
 @cli.command()
 @click.argument("photo_id", type=int)
 def show(photo_id: int):
-    """Show details for a photo by ID."""
+    """Show details for a photo by ID (including people and subjects)."""
     with get_connection() as conn:
         cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT * FROM photos WHERE id = %s", (photo_id,))
+        cursor.execute(
+            "SELECT id, file_path, file_name, file_size, file_hash, mime_type, width, height, "
+            "taken_at, camera_make, camera_model, lens_model, iso, aperture, shutter_speed, "
+            "focal_length, gps_latitude, gps_longitude, description, created_at, updated_at "
+            "FROM photos WHERE id = %s",
+            (photo_id,),
+        )
         row = cursor.fetchone()
+        cursor.execute(
+            "SELECT name, area_x, area_y, area_w, area_h FROM photo_persons WHERE photo_id = %s",
+            (photo_id,),
+        )
+        persons = cursor.fetchall()
+        cursor.execute(
+            "SELECT subject FROM photo_subjects WHERE photo_id = %s ORDER BY subject",
+            (photo_id,),
+        )
+        subjects = [r["subject"] for r in cursor.fetchall()]
         cursor.close()
     if row:
         for key, value in row.items():
             click.echo(f"{key}: {value}")
+        click.echo(f"persons: {', '.join(p['name'] for p in persons) or '-'}")
+        click.echo(f"subjects: {', '.join(subjects) or '-'}")
     else:
         click.echo(f"No photo with ID {photo_id}")
 
