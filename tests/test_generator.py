@@ -19,3 +19,17 @@ def test_parse_ai_response_fallback_plain_text():
     description, subjects = parse_ai_response("Gewoon platte tekst")
     assert description == "Gewoon platte tekst"
     assert subjects == []
+
+
+def test_parse_ai_response_malformed_json_salvages_fields():
+    text = '```json\n{"description": "Een hond in het park", "subjects": ["hond", "park"'  # truncated
+    description, subjects = parse_ai_response(text)
+    assert description == "Een hond in het park"
+    assert subjects == ["hond", "park"]
+
+
+def test_parse_ai_response_sanitizes_subjects():
+    long_subject = "x" * 500
+    text = '{"description": "d", "subjects": ["' + long_subject + '", "Hond", "hond", ""]}'
+    _, subjects = parse_ai_response(text)
+    assert subjects == ["x" * 100, "hond"]
