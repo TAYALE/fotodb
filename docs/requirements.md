@@ -152,11 +152,11 @@ Template:
 - **Notes:** Prompt change in `description/generator.py`; schema addition in `db/schema.sql`; subject insert in `cli.py`; search extended like FR-007.
 
 ### FR-014: Logbestand met `-l` optie
-- **Status:** proposed
+- **Status:** done
 - **Priority:** should
 - **Description:** Scan kan met `-l <bestand>` (bijv. `-l scan.log`) een logbestand wegschrijven waarin alle stappen (processing/done/skip/FAILED per foto, incl. foutmeldingen en timings) worden gelogd, mét timestamps. Bedoeld om te achterhalen waarom een run stopt (bijv. sleep/screen saver van de Mac Mini). Naast de terminal-output dus ook persistent op disk.
 - **Acceptance criteria:**
-  - [ ] `fotodb scan <dir> -l scan.log` schrijft elke stap + fout met timestamp naar `scan.log`
-  - [ ] Zonder `-l` verandert niets aan het gedrag
-  - [ ] Het logbestand bevat de eindregel met totalen (done/skipped/failed + elapsed)
+  - [x] `fotodb scan <dir> -l scan.log` schrijft elke stap + fout met timestamp naar `scan.log`
+  - [x] Zonder `-l` verandert niets aan het gedrag
+  - [x] Het logbestand bevat de eindregel met totalen (done/skipped/failed + elapsed)
 - **Notes:** Logging via `logging` module in `cli.py`; interrupted runs loggen een `INTERRUPTED`-regel. Tip voor lange runs: `caffeinate fotodb scan ...` voorkomt slaapstand.
