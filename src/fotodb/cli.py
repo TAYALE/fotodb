@@ -63,7 +63,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
         logger.addHandler(fh)
 
     def out(msg: str, err: bool = False):
-        out(msg, err=err)
+        click.echo(msg, err=err)
         if logger:
             (logger.error if err else logger.info)(msg)
 
