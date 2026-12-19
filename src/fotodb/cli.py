@@ -1,4 +1,4 @@
-import os
+import logging
 import os
 import sys
 import time
@@ -44,13 +44,29 @@ def cli():
               help="Delete all records from photos/photo_persons/photo_subjects before scanning")
 @click.option("--quick", is_flag=True,
               help="Quickscan: store only file_name, file_path and file_hash")
+@click.option("--log", "-l", "log_file", type=click.Path(dir_okay=False),
+              help="Write all steps and errors with timestamps to this log file")
 def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
-         limit: int, scan_all: bool, reset: bool, quick: bool):
+         limit: int, scan_all: bool, reset: bool, quick: bool, log_file: str):
     """Scan a directory of photos and store metadata in the database.
 
     Restartable: photos already complete in the database are skipped.
     Processes at most --limit photos per run (default 10); use -a for all.
     """
+    logger = None
+    if log_file:
+        logger = logging.getLogger("fotodb.scan")
+        logger.setLevel(logging.INFO)
+        logger.handlers.clear()
+        fh = logging.FileHandler(log_file, mode="a", encoding="utf-8")
+        fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        logger.addHandler(fh)
+
+    def out(msg: str, err: bool = False):
+        out(msg, err=err)
+        if logger:
+            (logger.error if err else logger.info)(msg)
+
     if reset:
         with get_connection() as conn:
             cursor = conn.cursor()
@@ -65,7 +81,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
             f"Delete ALL records ({n_photos} photos, {n_persons} person tags, "
             f"{n_subjects} subject tags)? This cannot be undone."
         ):
-            click.echo("Aborted. Nothing was deleted.")
+            out("Aborted. Nothing was deleted.")
             return
         with get_connection() as conn:
             cursor = conn.cursor()
@@ -74,7 +90,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
             cursor.execute("DELETE FROM photos")
             conn.commit()
             cursor.close()
-        click.echo(f"Reset: deleted {n_photos} photos and all person/subject tags.")
+        out(f"Reset: deleted {n_photos} photos and all person/subject tags.")
         return
 
     if not source_dir:
@@ -89,14 +105,14 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
 
     files = list(scan_photos(source_dir))
     total = len(files)
-    click.echo(f"Found {total} photos in {source_dir}")
+    out(f"Found {total} photos in {source_dir}")
     run_start = time.perf_counter()
     i = 0
     try:
         for i, file_path in enumerate(files, 1):
             bar = ascii_bar(i - 1, total)
             if should_stop_processing(count, max_photos):
-                click.echo(f"{bar} Reached limit of {limit} processed photos this run "
+                out(f"{bar} Reached limit of {limit} processed photos this run "
                            f"({skipped} skipped). Use -a / --all for a full scan.")
                 break
             name = os.path.basename(file_path)
@@ -111,7 +127,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                 row = cursor.fetchone()
                 if is_photo_complete(row, with_thumbnails and not quick, with_descriptions and not quick):
                     skipped += 1
-                    click.echo(f"{bar} [{i:>5}/{total}] skip {name} (already complete, done={count} skipped={skipped})")
+                    out(f"{bar} [{i:>5}/{total}] skip {name} (already complete, done={count} skipped={skipped})")
                     cursor.close()
                     continue
 
@@ -120,7 +136,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                     steps.append("thumbnail")
                 if with_descriptions and not quick:
                     steps.append("description")
-                click.echo(f"{bar} [{i:>5}/{total}] processing {name} ({', '.join(steps)})")
+                out(f"{bar} [{i:>5}/{total}] processing {name} ({', '.join(steps)})")
 
                 ok = False
                 file_start = time.perf_counter()
@@ -139,7 +155,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                             photo.description, subjects = generate_description(file_path)
                             photo.subjects = [Subject(name=s) for s in subjects]
                         except Exception as e:
-                            click.echo(f"        warning: description failed for {name}: {e}", err=True)
+                            out(f"        warning: description failed for {name}: {e}", err=True)
 
                     sql, params = photo.to_insert_sql()
                     cursor.execute(sql, params)
@@ -158,22 +174,22 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                 except Exception as e:
                     conn.rollback()
                     failed += 1
-                    click.echo(f"{bar} [{i:>5}/{total}] FAILED {name}: {e} (done={count} skipped={skipped} failed={failed})", err=True)
+                    out(f"{bar} [{i:>5}/{total}] FAILED {name}: {e} (done={count} skipped={skipped} failed={failed})", err=True)
                 finally:
                     cursor.close()
 
             if ok:
                 count += 1
                 elapsed = time.perf_counter() - file_start
-                click.echo(f"{bar} [{i:>5}/{total}] done {name} in {elapsed:.1f}s (done={count} skipped={skipped})")
+                out(f"{bar} [{i:>5}/{total}] done {name} in {elapsed:.1f}s (done={count} skipped={skipped})")
     except KeyboardInterrupt:
-        click.echo(f"\nInterrupted at [{i}/{total}]. Re-run the same command to resume "
+        out(f"\nInterrupted at [{i}/{total}]. Re-run the same command to resume "
                    f"(done={count} skipped={skipped} failed={failed}).")
         return
 
     total_elapsed = time.perf_counter() - run_start
     avg = total_elapsed / count if count else 0.0
-    click.echo(f"Done. Processed {count} of {total} photos in {total_elapsed:.1f}s "
+    out(f"Done. Processed {count} of {total} photos in {total_elapsed:.1f}s "
                f"(avg {avg:.1f}s/photo), skipped {skipped} already complete, {failed} failed.")
 
 
