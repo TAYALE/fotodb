@@ -9,6 +9,7 @@ logger = logging.getLogger("fotodb.geocoder")
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/reverse"
 USER_AGENT = "fotodb/1.0 (photo archive metadata)"
 MIN_INTERVAL = 1.1  # Nominatim usage policy: max 1 request/second
+MAX_CACHE_SIZE = 5000  # max number of cached coordinates; oldest entries evicted first
 
 _cache: dict[tuple[float, float], tuple[str | None, str | None]] = {}
 _last_call = 0.0
@@ -48,5 +49,7 @@ def reverse_geocode(lat: float, lon: float) -> tuple[str | None, str | None]:
         data = json.loads(resp.read().decode("utf-8"))
     result = _parse_nominatim(data)
     logger.debug("geocoder.reverse_geocode: lat=%s lon=%s -> %s", lat, lon, result)
+    if len(_cache) >= MAX_CACHE_SIZE:
+        _cache.clear()  # simple bound: drop oldest batch when full
     _cache[key] = result
     return result

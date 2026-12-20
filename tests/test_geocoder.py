@@ -28,3 +28,21 @@ def test_photo_insert_sql_includes_country_location():
     sql, params = photo.to_insert_sql()
     assert "country" in sql and "location" in sql
     assert "US" in params and "Yellowstone National Park" in params
+
+
+def test_cache_is_bounded(monkeypatch):
+    import src.fotodb.metadata.geocoder as geo
+    monkeypatch.setattr(geo, "MAX_CACHE_SIZE", 3)
+    monkeypatch.setattr(geo, "MIN_INTERVAL", 0)
+    geo._cache.clear()
+
+    class FakeResp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b'{"address": {"country_code": "nl", "town": "X"}}'
+
+    monkeypatch.setattr(geo.urllib.request, "urlopen", lambda req, timeout=0: FakeResp())
+    for i in range(10):
+        geo.reverse_geocode(50.0 + i * 0.001, 4.0)
+    assert len(geo._cache) <= 3
+    geo._cache.clear()
