@@ -183,11 +183,11 @@ Template:
 - **Notes:** Reverse geocoder in nieuw module `metadata/geocoder.py`; schema-uitbreiding in `db/schema.sql`; search in `cli.py` uitbreiden.
 
 ### FR-016: Verborgen bestanden overslaan
-- **Status:** proposed
+- **Status:** done
 - **Priority:** must
 - **Description:** Verborgen bestanden (naam begint met `.`, bijv. AppleDouble `._MG_1234.JPG` of `.DS_Store`) zijn nooit echte foto's en moeten worden overgeslagen bij het scannen. Ook verborgen mappen (`.Trash`, `.fseventsd`) worden niet doorzocht.
 - **Acceptance criteria:**
-  - [ ] `fotodb scan` negeert bestanden én mappen wier naam met `.` begint
-  - [ ] `._*` AppleDouble-bestanden worden nooit als foto verwerkt
-  - [ ] Zichtbare foto's in gewone mappen worden normaal gescand
+  - [x] `fotodb scan` negeert bestanden én mappen wier naam met `.` begint
+  - [x] `._*` AppleDouble-bestanden worden nooit als foto verwerkt
+  - [x] Zichtbare foto's in gewone mappen worden normaal gescand
 - **Notes:** Filter in `scanner.scan_photos` (rglob- lus): `p.name.startswith(".") overslaan en hidden dirs prunen.
