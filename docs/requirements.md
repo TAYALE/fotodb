@@ -155,9 +155,12 @@ Template:
 ### FR-014: Logbestand met `-l` optie
 - **Status:** done
 - **Priority:** should
-- **Description:** Scan kan met `-l <bestand>` (bijv. `-l scan.log`) een logbestand wegschrijven waarin alle stappen (processing/done/skip/FAILED per foto, incl. foutmeldingen en timings) worden gelogd, mét timestamps. Bedoeld om te achterhalen waarom een run stopt (bijv. sleep/screen saver van de Mac Mini). Naast de terminal-output dus ook persistent op disk.
+- **Description:** Scan kan met `-l <bestand>` (bijv. `-l scan.log`) een logbestand wegschrijven waarin alle stappen (processing/done/skip/FAILED per foto, incl. foutmeldingen en timings) worden gelogd, mét timestamps. Bedoeld om te achterhalen waarom een run stopt (bijv. sleep/screen saver van de Mac Mini). Naast de terminal-output dus ook persistent op disk. **Debug-informatie gaat ALLEEN naar het logbestand, nooit naar het scherm:** per stap welke module/functie wordt aangeroepen, welke API-call wordt gedaan (endpoint, model, parameters) en met welke waarden. Secrets (API-keys) mogen NOOIT in de log.
 - **Acceptance criteria:**
   - [x] `fotodb scan <dir> -l scan.log` schrijft elke stap + fout met timestamp naar `scan.log`
   - [x] Zonder `-l` verandert niets aan het gedrag
   - [x] Het logbestand bevat de eindregel met totalen (done/skipped/failed + elapsed)
-- **Notes:** Logging via `logging` module in `cli.py`; interrupted runs loggen een `INTERRUPTED`-regel. Tip voor lange runs: `caffeinate fotodb scan ...` voorkomt slaapstand.
+  - [ ] Debugregels (DEBUG-niveau) in het logbestand tonen: module + functie per stap, API-call (endpoint/model/params) vóór aanroep, en gebruikte parameters
+  - [ ] Debug-informatie verschijnt NOOIT op de terminal
+  - [ ] API-keys of andere secrets staan NOOIT in het logbestand
+- **Notes:** Logging via `logging` module in `cli.py` (file handler op DEBUG, console op INFO); interrupted runs loggen een `INTERRUPTED`-regel. In `description/generator.py` logt de API-call model + berichtlengte + image size (nooit de key). Tip voor lange runs: `caffeinate fotodb scan ...` voorkomt slaapstand.
