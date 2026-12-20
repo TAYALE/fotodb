@@ -72,10 +72,10 @@ def should_stop_processing(processed: int, max_photos: Optional[int]) -> bool:
 
 
 def is_photo_complete(row, with_thumbnails: bool = False, with_descriptions: bool = False) -> bool:
-    """row is (thumbnail, description) from a SELECT on photos, or None if the photo is not in the DB."""
+    """row is (id, thumbnail, description) from a SELECT on photos, or None if not in the DB."""
     if row is None:
         return False
-    has_thumbnail, has_description = row
+    has_thumbnail, has_description = row[1], row[2]
     if with_thumbnails and has_thumbnail is None:
         return False
     if with_descriptions and has_description is None:

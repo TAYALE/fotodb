@@ -35,12 +35,12 @@ def test_photo_minimal():
 
 def test_is_photo_complete():
     assert is_photo_complete(None) is False
-    assert is_photo_complete((b"img", "a desc"), True, True) is True
-    assert is_photo_complete((None, "a desc"), True, True) is False
-    assert is_photo_complete((b"img", None), True, True) is False
-    assert is_photo_complete((None, None), False, False) is True
-    assert is_photo_complete((None, "a desc"), False, True) is True
-    assert is_photo_complete((b"img", None), True, False) is True
+    assert is_photo_complete((1, b"img", "a desc"), True, True) is True
+    assert is_photo_complete((1, None, "a desc"), True, True) is False
+    assert is_photo_complete((1, b"img", None), True, True) is False
+    assert is_photo_complete((1, None, None), False, False) is True
+    assert is_photo_complete((1, None, "a desc"), False, True) is True
+    assert is_photo_complete((1, b"img", None), True, False) is True
 
 
 def test_should_stop_processing():

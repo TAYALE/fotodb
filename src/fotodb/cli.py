@@ -127,13 +127,15 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
             with get_connection() as conn:
                 cursor = conn.cursor()
                 cursor.execute(
-                    "SELECT thumbnail, description FROM photos WHERE file_path = %s",
+                    "SELECT id, thumbnail, description FROM photos WHERE file_path = %s",
                     (resolved,),
                 )
                 row = cursor.fetchone()
+                existing_id = row[0] if row else None
                 if is_photo_complete(row, with_thumbnails and not quick, with_descriptions and not quick):
                     skipped += 1
-                    out(f"{bar} [{i:>5}/{total}] skip {name} (already complete, done={count} skipped={skipped})")
+                    out(f"{bar} [{i:>5}/{total}] skip {name} (photo_id={existing_id}, already complete, done={count} skipped={skipped})")
+                    dbg(f"cli.scan: skip photo_id={existing_id} file={file_path} (already complete)")
                     cursor.close()
                     continue
 
@@ -142,7 +144,8 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                     steps.append("thumbnail")
                 if with_descriptions and not quick:
                     steps.append("description")
-                out(f"{bar} [{i:>5}/{total}] processing {name} ({', '.join(steps)})")
+                out(f"{bar} [{i:>5}/{total}] processing {name} (photo_id={existing_id}) ({', '.join(steps)})")
+                dbg(f"cli.scan: processing photo_id={existing_id} file={file_path} steps={steps}")
 
                 ok = False
                 file_start = time.perf_counter()
@@ -197,6 +200,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                 count += 1
                 elapsed = time.perf_counter() - file_start
                 out(f"{bar} [{i:>5}/{total}] done {name} in {elapsed:.1f}s (done={count} skipped={skipped})")
+                dbg(f"cli.scan: done photo_id={existing_id} file={file_path} elapsed={elapsed:.2f}s")
     except KeyboardInterrupt:
         out(f"\nInterrupted at [{i}/{total}]. Re-run the same command to resume "
                    f"(done={count} skipped={skipped} failed={failed}).")
