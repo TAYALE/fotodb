@@ -22,5 +22,7 @@ def scan_photos(source_dir: str) -> Iterator[str]:
         raise NotADirectoryError(f"Not a directory: {source_dir}")
 
     for p in root.rglob("*"):
+        if any(part.startswith(".") for part in p.relative_to(root).parts):
+            continue  # FR-016: skip hidden files and hidden dirs (._*, .DS_Store, .Trash)
         if p.is_file() and p.suffix.lower() in SUPPORTED_EXTENSIONS:
             yield str(p)
