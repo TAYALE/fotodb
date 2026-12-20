@@ -76,14 +76,20 @@ def should_stop_processing(processed: int, max_photos: Optional[int]) -> bool:
 
 
 def is_photo_complete(row, with_thumbnails: bool = False, with_descriptions: bool = False) -> bool:
-    """row is (id, thumbnail, description) from a SELECT on photos, or None if not in the DB."""
+    """row is (id, thumbnail, description, gps_lat, gps_lon, country, location) or None.
+
+    A photo with GPS but without country/location is NOT complete (FR-015)."""
     if row is None:
         return False
     has_thumbnail, has_description = row[1], row[2]
+    gps_lat, gps_lon, country, location = row[3], row[4], row[5], row[6]
     if with_thumbnails and has_thumbnail is None:
         return False
     if with_descriptions and has_description is None:
         return False
+    if gps_lat is not None and gps_lon is not None and (country is None or location is None):
+        return False
+    return True
     return True
 
 
