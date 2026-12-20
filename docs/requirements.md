@@ -160,7 +160,7 @@ Template:
   - [x] `fotodb scan <dir> -l scan.log` schrijft elke stap + fout met timestamp naar `scan.log`
   - [x] Zonder `-l` verandert niets aan het gedrag
   - [x] Het logbestand bevat de eindregel met totalen (done/skipped/failed + elapsed)
-  - [ ] Debugregels (DEBUG-niveau) in het logbestand tonen: module + functie per stap, API-call (endpoint/model/params) vóór aanroep, en gebruikte parameters
-  - [ ] Debug-informatie verschijnt NOOIT op de terminal
-  - [ ] API-keys of andere secrets staan NOOIT in het logbestand
+  - [x] Debugregels (DEBUG-niveau) in het logbestand tonen: module + functie per stap, API-call (endpoint/model/params) vóór aanroep, en gebruikte parameters
+  - [x] Debug-informatie verschijnt NOOIT op de terminal
+  - [x] API-keys of andere secrets staan NOOIT in het logbestand
 - **Notes:** Logging via `logging` module in `cli.py` (file handler op DEBUG, console op INFO); interrupted runs loggen een `INTERRUPTED`-regel. In `description/generator.py` logt de API-call model + berichtlengte + image size (nooit de key). Tip voor lange runs: `caffeinate fotodb scan ...` voorkomt slaapstand.

@@ -1,5 +1,6 @@
 import base64
 import json
+import logging
 import os
 import re
 
@@ -7,6 +8,8 @@ from dotenv import load_dotenv
 from mistralai import Mistral
 
 load_dotenv()
+
+logger = logging.getLogger("fotodb.description")
 
 MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY")
 MODEL = os.getenv("MISTRAL_MODEL", "ministral-14b-latest")
@@ -65,7 +68,13 @@ def parse_ai_response(text: str) -> tuple[str, list[str]]:
 def generate_description(file_path: str) -> tuple[str, list[str]]:
     """Returns (dutch description, list of subjects) for the photo."""
     with open(file_path, "rb") as f:
-        img_b64 = base64.b64encode(f.read()).decode("ascii")
+        raw = f.read()
+    img_b64 = base64.b64encode(raw).decode("ascii")
+    logger.debug(
+        "description.generate_description: API call chat.complete model=%s endpoint=/v1/chat/completions "
+        "image_bytes=%d b64_chars=%d prompt_chars=%d (api key never logged)",
+        MODEL, len(raw), len(img_b64), len(PROMPT),
+    )
     client = Mistral(api_key=MISTRAL_API_KEY)
     response = client.chat.complete(
         model=MODEL,
@@ -79,4 +88,6 @@ def generate_description(file_path: str) -> tuple[str, list[str]]:
             }
         ],
     )
-    return parse_ai_response(response.choices[0].message.content)
+    content = response.choices[0].message.content
+    logger.debug("description.generate_description: response received, content_chars=%d", len(content))
+    return parse_ai_response(content)

@@ -56,9 +56,11 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
     logger = None
     if log_file:
         logger = logging.getLogger("fotodb.scan")
-        logger.setLevel(logging.INFO)
+        logger.setLevel(logging.DEBUG)
+        logger.propagate = False
         logger.handlers.clear()
         fh = logging.FileHandler(log_file, mode="a", encoding="utf-8")
+        fh.setLevel(logging.DEBUG)
         fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
         logger.addHandler(fh)
 
@@ -66,6 +68,10 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
         click.echo(msg, err=err)
         if logger:
             (logger.error if err else logger.info)(msg)
+
+    def dbg(msg: str):
+        if logger:
+            logger.debug(msg)
 
     if reset:
         with get_connection() as conn:
@@ -141,26 +147,34 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                 ok = False
                 file_start = time.perf_counter()
                 try:
+                    dbg(f"cli.scan: compute_file_hash(file_path={file_path})")
                     file_hash = compute_file_hash(file_path)
                     if quick:
                         photo = Photo(file_path=resolved, file_name=name, file_hash=file_hash)
                     else:
+                        dbg(f"cli.scan: extract_metadata(file_path={file_path}, file_hash={file_hash[:12]}...)")
                         photo = extract_metadata(file_path, file_hash)
 
                     if with_thumbnails and not quick:
+                        dbg(f"cli.scan: generate_thumbnail(file_path={file_path})")
                         photo.thumbnail = generate_thumbnail(file_path)
 
                     if with_descriptions and not quick:
                         try:
+                            dbg(f"cli.scan: generate_description(file_path={file_path}, size={os.path.getsize(file_path)} bytes)")
                             photo.description, subjects = generate_description(file_path)
                             photo.subjects = [Subject(name=s) for s in subjects]
+                            dbg(f"cli.scan: generate_description returned description_len={len(photo.description or '')} subjects={subjects}")
                         except Exception as e:
                             out(f"        warning: description failed for {name}: {e}", err=True)
+                            dbg(f"cli.scan: generate_description raised {type(e).__name__}: {e}")
 
+                    dbg(f"cli.scan: photo.to_insert_sql() + DB insert for {name}")
                     sql, params = photo.to_insert_sql()
                     cursor.execute(sql, params)
                     cursor.execute("SELECT id FROM photos WHERE file_path = %s", (photo.file_path,))
                     photo_id = cursor.fetchone()[0]
+                    dbg(f"cli.scan: photo_id={photo_id}, persons={len(photo.persons)}, subjects={len(photo.subjects)}")
                     cursor.execute("DELETE FROM photo_persons WHERE photo_id = %s", (photo_id,))
                     for person in photo.persons:
                         person_sql, person_params = person.to_insert_sql(photo_id)
@@ -175,6 +189,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                     conn.rollback()
                     failed += 1
                     out(f"{bar} [{i:>5}/{total}] FAILED {name}: {e} (done={count} skipped={skipped} failed={failed})", err=True)
+                    dbg(f"cli.scan: FAILED {name}: {type(e).__name__}: {e}")
                 finally:
                     cursor.close()
 
