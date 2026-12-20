@@ -128,11 +128,13 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
             with get_connection() as conn:
                 cursor = conn.cursor()
                 cursor.execute(
-                    "SELECT id, thumbnail, description FROM photos WHERE file_path = %s",
+                    "SELECT id, thumbnail, description, gps_latitude, gps_longitude, country, location "
+                    "FROM photos WHERE file_path = %s",
                     (resolved,),
                 )
                 row = cursor.fetchone()
                 existing_id = row[0] if row else None
+                existing_description = row[2] if row else None
                 if is_photo_complete(row, with_thumbnails and not quick, with_descriptions and not quick):
                     skipped += 1
                     out(f"{bar} [{i:>5}/{total}] skip {name} (photo_id={existing_id}, already complete, done={count} skipped={skipped})")
@@ -173,10 +175,17 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
 
                     if with_descriptions and not quick:
                         try:
-                            dbg(f"cli.scan: generate_description(file_path={file_path}, size={os.path.getsize(file_path)} bytes)")
-                            photo.description, subjects = generate_description(file_path)
-                            photo.subjects = [Subject(name=s) for s in subjects]
-                            dbg(f"cli.scan: generate_description returned description_len={len(photo.description or '')} subjects={subjects}")
+                            if existing_description:
+                                dbg(f"cli.scan: reusing existing description for photo_id={existing_id}")
+                                photo.description = existing_description
+                                cursor.execute(
+                                    "SELECT subject FROM photo_subjects WHERE photo_id = %s", (existing_id,))
+                                photo.subjects = [Subject(name=r[0]) for r in cursor.fetchall()]
+                            else:
+                                dbg(f"cli.scan: generate_description(file_path={file_path}, size={os.path.getsize(file_path)} bytes)")
+                                photo.description, subjects = generate_description(file_path)
+                                photo.subjects = [Subject(name=s) for s in subjects]
+                                dbg(f"cli.scan: generate_description returned description_len={len(photo.description or '')} subjects={subjects}")
                         except Exception as e:
                             out(f"        warning: description failed for {name}: {e}", err=True)
                             dbg(f"cli.scan: generate_description raised {type(e).__name__}: {e}")

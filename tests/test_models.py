@@ -35,12 +35,16 @@ def test_photo_minimal():
 
 def test_is_photo_complete():
     assert is_photo_complete(None) is False
-    assert is_photo_complete((1, b"img", "a desc"), True, True) is True
-    assert is_photo_complete((1, None, "a desc"), True, True) is False
-    assert is_photo_complete((1, b"img", None), True, True) is False
-    assert is_photo_complete((1, None, None), False, False) is True
-    assert is_photo_complete((1, None, "a desc"), False, True) is True
-    assert is_photo_complete((1, b"img", None), True, False) is True
+    assert is_photo_complete((1, b"img", "a desc", None, None, None, None), True, True) is True
+    assert is_photo_complete((1, None, "a desc", None, None, None, None), True, True) is False
+    assert is_photo_complete((1, b"img", None, None, None, None, None), True, True) is False
+    assert is_photo_complete((1, None, None, None, None, None, None), False, False) is True
+    assert is_photo_complete((1, None, "a desc", None, None, None, None), False, True) is True
+    assert is_photo_complete((1, b"img", None, None, None, None, None), True, False) is True
+    # FR-015: GPS present but country/location missing -> not complete
+    assert is_photo_complete((1, b"img", "d", 44.0, -110.0, None, None), True, True) is False
+    assert is_photo_complete((1, b"img", "d", 44.0, -110.0, "US", None), True, True) is False
+    assert is_photo_complete((1, b"img", "d", 44.0, -110.0, "US", "Yellowstone"), True, True) is True
 
 
 def test_should_stop_processing():
