@@ -171,8 +171,8 @@ Template:
 - **Description:** Als een foto GPS-coördinaten heeft, worden deze bij het scannen omgezet naar een land en een locatie:
   - `photos.country` — ISO 3166-1 alpha-2 code van het land (bv. `NL`, `US`)
   - `photos.location` — dichtstbijzijnde plaatsnaam: dorp, stad, national park, county ofVergelijkbaar (bv. `Yellowstone National Park`, `Chicago`)
-  - Nieuwe tabel `countries` (`iso_code` PK, `name_nl`) met de landnaam in het Nederlands
-  - Reverse geocoding via een gratis service (bv. Nominatim/OpenStreetMap), met rate-limit en caching
+  - Nieuwe tabel `countries` (`iso_code` PK, `name_nl`) — wordt automatisch gevuld vanuit de reverse-geocode resultaten (Nominatim met `accept-language=nl`), niet vooraf
+  - Reverse geocoding via een gratis service (Nominatim/OpenStreetMap), met rate-limit en caching
   - Velden worden alleen filled als ze leeg zijn (herhaalbare scan)
 - **Acceptance criteria:**
   - [x] `photos` heeft kolommen `country` (VARCHAR(2)) en `location` (VARCHAR(255))

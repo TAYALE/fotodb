@@ -163,9 +163,15 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                         if photo.gps_latitude is not None and photo.gps_longitude is not None:
                             try:
                                 dbg(f"cli.scan: reverse_geocode(lat={photo.gps_latitude}, lon={photo.gps_longitude})")
-                                iso, loc = reverse_geocode(photo.gps_latitude, photo.gps_longitude)
+                                iso, loc, country_nl = reverse_geocode(photo.gps_latitude, photo.gps_longitude)
                                 photo.country = photo.country or iso
                                 photo.location = photo.location or loc
+                                if iso and country_nl:
+                                    cursor.execute(
+                                        "INSERT INTO countries (iso_code, name_nl) VALUES (%s, %s) "
+                                        "ON DUPLICATE KEY UPDATE name_nl = VALUES(name_nl)",
+                                        (iso, country_nl),
+                                    )
                             except Exception as e:
                                 dbg(f"cli.scan: reverse_geocode failed: {type(e).__name__}: {e}")
 

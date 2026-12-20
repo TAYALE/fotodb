@@ -3,22 +3,24 @@ from src.fotodb.metadata.geocoder import _parse_nominatim
 
 
 def test_parse_nominatim_town_and_country():
-    data = {"address": {"country_code": "us", "town": "West Yellowstone", "state": "Montana"}}
-    iso, location = _parse_nominatim(data)
+    data = {"address": {"country_code": "us", "country": "Verenigde Staten",
+                        "town": "West Yellowstone", "state": "Montana"}}
+    iso, location, country_nl = _parse_nominatim(data)
     assert iso == "US"
     assert location == "West Yellowstone"
+    assert country_nl == "Verenigde Staten"
 
 
 def test_parse_nominatim_national_park_preferred_over_county():
     data = {"address": {"country_code": "us", "national_park": "Yellowstone National Park",
                         "county": "Park County"}}
-    iso, location = _parse_nominatim(data)
+    iso, location, _ = _parse_nominatim(data)
     assert iso == "US"
     assert location == "Yellowstone National Park"
 
 
 def test_parse_nominatim_empty():
-    assert _parse_nominatim({}) == (None, None)
+    assert _parse_nominatim({}) == (None, None, None)
 
 
 def test_photo_insert_sql_includes_country_location():
@@ -39,7 +41,7 @@ def test_cache_is_bounded(monkeypatch):
     class FakeResp:
         def __enter__(self): return self
         def __exit__(self, *a): return False
-        def read(self): return b'{"address": {"country_code": "nl", "town": "X"}}'
+        def read(self): return b'{"address": {"country_code": "nl", "country": "Nederland", "town": "X"}}'
 
     monkeypatch.setattr(geo.urllib.request, "urlopen", lambda req, timeout=0: FakeResp())
     for i in range(10):
