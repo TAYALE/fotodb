@@ -12,6 +12,7 @@ from .db.models import Photo, Subject, is_photo_complete, should_stop_processing
 from .description.generator import generate_description
 from .export.html import export_photos_html
 from .metadata.extractor import extract_metadata
+from .metadata.geocoder import reverse_geocode
 from .scanner.scanner import compute_file_hash, scan_photos
 from .thumbnail.generator import generate_thumbnail
 
@@ -157,6 +158,14 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                     else:
                         dbg(f"cli.scan: extract_metadata(file_path={file_path}, file_hash={file_hash[:12]}...)")
                         photo = extract_metadata(file_path, file_hash)
+                        if photo.gps_latitude is not None and photo.gps_longitude is not None:
+                            try:
+                                dbg(f"cli.scan: reverse_geocode(lat={photo.gps_latitude}, lon={photo.gps_longitude})")
+                                iso, loc = reverse_geocode(photo.gps_latitude, photo.gps_longitude)
+                                photo.country = photo.country or iso
+                                photo.location = photo.location or loc
+                            except Exception as e:
+                                dbg(f"cli.scan: reverse_geocode failed: {type(e).__name__}: {e}")
 
                     if with_thumbnails and not quick:
                         dbg(f"cli.scan: generate_thumbnail(file_path={file_path})")
@@ -234,7 +243,7 @@ def show(photo_id: int):
         cursor.execute(
             "SELECT id, file_path, file_name, file_size, file_hash, mime_type, width, height, "
             "taken_at, camera_make, camera_model, lens_model, iso, aperture, shutter_speed, "
-            "focal_length, gps_latitude, gps_longitude, description, created_at, updated_at "
+            "focal_length, gps_latitude, gps_longitude, country, location, description, created_at, updated_at "
             "FROM photos WHERE id = %s",
             (photo_id,),
         )
@@ -266,13 +275,16 @@ def search(query: str):
     with get_connection() as conn:
         cursor = conn.cursor(dictionary=True)
         cursor.execute(
-            "SELECT DISTINCT p.id, p.file_name, p.taken_at, p.camera_model, p.description "
+            "SELECT DISTINCT p.id, p.file_name, p.taken_at, p.camera_model, p.description, "
+            "p.country, p.location, c.name_nl AS country_name "
             "FROM photos p "
             "LEFT JOIN photo_persons pp ON pp.photo_id = p.id "
             "LEFT JOIN photo_subjects ps ON ps.photo_id = p.id "
+            "LEFT JOIN countries c ON c.iso_code = p.country "
             "WHERE p.description LIKE %s OR p.camera_model LIKE %s OR p.file_name LIKE %s "
-            "OR pp.name LIKE %s OR ps.subject LIKE %s",
-            (f"%{query}%", f"%{query}%", f"%{query}%", f"%{query}%", f"%{query}%"),
+            "OR pp.name LIKE %s OR ps.subject LIKE %s OR p.location LIKE %s "
+            "OR p.country LIKE %s OR c.name_nl LIKE %s",
+            (f"%{query}%",) * 8,
         )
         rows = cursor.fetchall()
         cursor.close()

@@ -38,6 +38,7 @@ CARD = """<div class="card">
 <div>camera: {camera}</div>
 <div>exposure: ISO {iso}, f/{aperture}, {shutter}, {focal}mm</div>
 <div>gps: {gps}</div>
+<div>locatie: {location}</div>
 </div>
 <div class="desc">{description}</div>
 <div class="persons">{persons}</div>
@@ -49,7 +50,7 @@ def fetch_photos(max_photos: Optional[int]) -> list[dict]:
     sql = (
         "SELECT id, file_name, file_path, taken_at, camera_make, camera_model, lens_model, "
         "iso, aperture, shutter_speed, focal_length, gps_latitude, gps_longitude, "
-        "description, thumbnail FROM photos ORDER BY taken_at DESC"
+        "country, location, description, thumbnail FROM photos ORDER BY taken_at DESC"
     )
     params: tuple = ()
     if max_photos is not None:
@@ -123,6 +124,7 @@ def render_html(photos: list[dict]) -> str:
             shutter=_esc(p.get("shutter_speed") or "-"),
             focal=_esc(p.get("focal_length") or "-"),
             gps=_esc(gps),
+            location=_esc(", ".join(x for x in [p.get("location"), p.get("country")] if x) or "-"),
             description=_esc(p.get("description")),
             persons=_esc(persons),
             subjects=_esc(", ".join(p.get("subjects", []))),

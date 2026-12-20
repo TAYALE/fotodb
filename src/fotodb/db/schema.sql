@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS photos (
     focal_length    DECIMAL(6,2),
     gps_latitude    DECIMAL(10,8),
     gps_longitude   DECIMAL(11,8),
+    country         VARCHAR(2)  NULL COMMENT 'ISO 3166-1 alpha-2',
+    location        VARCHAR(255) NULL COMMENT 'village/town/national park/county',
+    INDEX idx_photos_country (country),
     description     TEXT,
     thumbnail       LONGBLOB,
     created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -50,3 +53,14 @@ CREATE TABLE IF NOT EXISTS photo_subjects (
     INDEX idx_subject_name (subject),
     INDEX idx_subject_photo (photo_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS countries (
+    iso_code  CHAR(2)      NOT NULL PRIMARY KEY COMMENT 'ISO 3166-1 alpha-2, bv. NL, US',
+    name_nl   VARCHAR(100) NOT NULL COMMENT 'Nederlandse landnaam'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO countries (iso_code, name_nl) VALUES
+('NL', 'Nederland'), ('US', 'Verenigde Staten'), ('DE', 'Duitsland'),
+('FR', 'Frankrijk'), ('BE', 'België'), ('GB', 'Verenigd Koninkrijk'),
+('ES', 'Spanje'), ('IT', 'Italië'), ('CH', 'Zwitserland'), ('AT', 'Oostenrijk')
+ON DUPLICATE KEY UPDATE name_nl = VALUES(name_nl);
