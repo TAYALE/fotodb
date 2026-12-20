@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 
 from .db.connection import get_connection
 from .db.models import Photo, Subject, is_photo_complete, should_stop_processing
-from .description.generator import generate_description
+from .description.generator import generate_description, should_skip_description
 from .export.html import export_photos_html
 from .metadata.extractor import extract_metadata
 from .metadata.geocoder import reverse_geocode
@@ -180,21 +180,25 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                         photo.thumbnail = generate_thumbnail(file_path)
 
                     if with_descriptions and not quick:
-                        try:
-                            if existing_description:
-                                dbg(f"cli.scan: reusing existing description for photo_id={existing_id}")
-                                photo.description = existing_description
-                                cursor.execute(
-                                    "SELECT subject FROM photo_subjects WHERE photo_id = %s", (existing_id,))
-                                photo.subjects = [Subject(name=r[0]) for r in cursor.fetchall()]
-                            else:
-                                dbg(f"cli.scan: generate_description(file_path={file_path}, size={os.path.getsize(file_path)} bytes)")
-                                photo.description, subjects = generate_description(file_path)
-                                photo.subjects = [Subject(name=s) for s in subjects]
-                                dbg(f"cli.scan: generate_description returned description_len={len(photo.description or '')} subjects={subjects}")
-                        except Exception as e:
-                            out(f"        warning: description failed for {name}: {e}", err=True)
-                            dbg(f"cli.scan: generate_description raised {type(e).__name__}: {e}")
+                        if should_skip_description(file_path):
+                            dbg(f"cli.scan: description skipped (RAW or >20MB) for {name}")
+                            out(f"        note: description skipped for {name} (RAW or >20MB, not sent to API)")
+                        else:
+                            try:
+                                if existing_description:
+                                    dbg(f"cli.scan: reusing existing description for photo_id={existing_id}")
+                                    photo.description = existing_description
+                                    cursor.execute(
+                                        "SELECT subject FROM photo_subjects WHERE photo_id = %s", (existing_id,))
+                                    photo.subjects = [Subject(name=r[0]) for r in cursor.fetchall()]
+                                else:
+                                    dbg(f"cli.scan: generate_description(file_path={file_path}, size={os.path.getsize(file_path)} bytes)")
+                                    photo.description, subjects = generate_description(file_path)
+                                    photo.subjects = [Subject(name=s) for s in subjects]
+                                    dbg(f"cli.scan: generate_description returned description_len={len(photo.description or '')} subjects={subjects}")
+                            except Exception as e:
+                                out(f"        warning: description failed for {name}: {e}", err=True)
+                                dbg(f"cli.scan: generate_description raised {type(e).__name__}: {e}")
 
                     dbg(f"cli.scan: photo.to_insert_sql() + DB insert for {name}")
                     sql, params = photo.to_insert_sql()

@@ -149,7 +149,7 @@ Template:
   - [x] Subjects stored in a `photo_subjects` table (`photo_id`, `subject`) with FK cascade, one row per detected subject
   - [x] Landmarks recognised by the vision model are included as subjects (asked in the prompt)
   - [x] `fotodb search <subject>` finds photos by subject (join on `photo_subjects`)
-  - [ ] RAW files / files > 20 MB are skipped for description+subjects (logged as such), never sent to the API
+  - [x] RAW files / files > 20 MB are skipped for description+subjects (logged as such), never sent to the API
 - **Notes:** Prompt change in `description/generator.py`; schema addition in `db/schema.sql`; subject insert in `cli.py`; search extended like FR-007.
 
 ### FR-014: Logbestand met `-l` optie

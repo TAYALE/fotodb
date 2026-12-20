@@ -33,3 +33,16 @@ def test_parse_ai_response_sanitizes_subjects():
     text = '{"description": "d", "subjects": ["' + long_subject + '", "Hond", "hond", ""]}'
     _, subjects = parse_ai_response(text)
     assert subjects == ["x" * 100, "hond"]
+
+
+def test_should_skip_description_raw_and_oversized(tmp_path):
+    from src.fotodb.description.generator import should_skip_description
+    raw = tmp_path / "photo.CR2"
+    raw.write_bytes(b"x")
+    assert should_skip_description(str(raw)) is True
+    big = tmp_path / "big.jpg"
+    big.write_bytes(b"x" * (21 * 1024 * 1024))
+    assert should_skip_description(str(big)) is True
+    small = tmp_path / "small.jpg"
+    small.write_bytes(b"x" * 100)
+    assert should_skip_description(str(small)) is False
