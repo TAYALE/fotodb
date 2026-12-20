@@ -22,6 +22,8 @@ class Photo:
     focal_length: Optional[float] = None
     gps_latitude: Optional[float] = None
     gps_longitude: Optional[float] = None
+    country: Optional[str] = None
+    location: Optional[str] = None
     description: Optional[str] = None
     thumbnail: Optional[bytes] = None
     id: Optional[int] = field(default=None)
@@ -34,8 +36,8 @@ class Photo:
                 file_path, file_name, file_size, file_hash, mime_type,
                 width, height, taken_at, camera_make, camera_model, lens_model,
                 iso, aperture, shutter_speed, focal_length,
-                gps_latitude, gps_longitude, description, thumbnail
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                gps_latitude, gps_longitude, country, location, description, thumbnail
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON DUPLICATE KEY UPDATE
                 file_size = VALUES(file_size),
                 file_hash = VALUES(file_hash),
@@ -52,6 +54,8 @@ class Photo:
                 focal_length = VALUES(focal_length),
                 gps_latitude = VALUES(gps_latitude),
                 gps_longitude = VALUES(gps_longitude),
+                country = VALUES(country),
+                location = VALUES(location),
                 description = VALUES(description),
                 thumbnail = VALUES(thumbnail)
         """
@@ -60,8 +64,8 @@ class Photo:
             self.mime_type, self.width, self.height, self.taken_at,
             self.camera_make, self.camera_model, self.lens_model,
             self.iso, self.aperture, self.shutter_speed, self.focal_length,
-            self.gps_latitude, self.gps_longitude, self.description,
-            self.thumbnail,
+            self.gps_latitude, self.gps_longitude, self.country, self.location,
+            self.description, self.thumbnail,
         )
         return sql, params
 
@@ -72,10 +76,10 @@ def should_stop_processing(processed: int, max_photos: Optional[int]) -> bool:
 
 
 def is_photo_complete(row, with_thumbnails: bool = False, with_descriptions: bool = False) -> bool:
-    """row is (thumbnail, description) from a SELECT on photos, or None if the photo is not in the DB."""
+    """row is (id, thumbnail, description) from a SELECT on photos, or None if not in the DB."""
     if row is None:
         return False
-    has_thumbnail, has_description = row
+    has_thumbnail, has_description = row[1], row[2]
     if with_thumbnails and has_thumbnail is None:
         return False
     if with_descriptions and has_description is None:

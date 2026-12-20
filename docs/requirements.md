@@ -143,20 +143,41 @@ Template:
 ### FR-013: Dutch description + subject list (incl. landmarks)
 - **Status:** done
 - **Priority:** must
-- **Description:** The AI description must be in Dutch, and in addition a list of subjects visible in the photo must be stored — e.g. human, dog, cat, bike, car, but also mountains, church, beach. If possible, recognise a landmark and add it as a subject. Subjects are stored per photo so photos can be searched by subject.
+- **Description:** The AI description must be in Dutch, and in addition a list of subjects visible in the photo must be stored — e.g. human, dog, cat, bike, car, but also mountains, church, beach. If possible, recognise a landmark and add it as a subject. Subjects are stored per photo so photos can be searched by subject. **RAW files (e.g. .CR2/.NEF/.ARW, typically > 20 MB) must NOT be sent to the vision model** — Mistral rejects files over 20 MB; their `description`/`subjects` stay NULL (EXIF, hash and thumbnail are still stored).
 - **Acceptance criteria:**
   - [x] `description` is generated in Dutch
   - [x] Subjects stored in a `photo_subjects` table (`photo_id`, `subject`) with FK cascade, one row per detected subject
   - [x] Landmarks recognised by the vision model are included as subjects (asked in the prompt)
   - [x] `fotodb search <subject>` finds photos by subject (join on `photo_subjects`)
+  - [ ] RAW files / files > 20 MB are skipped for description+subjects (logged as such), never sent to the API
 - **Notes:** Prompt change in `description/generator.py`; schema addition in `db/schema.sql`; subject insert in `cli.py`; search extended like FR-007.
 
 ### FR-014: Logbestand met `-l` optie
 - **Status:** done
 - **Priority:** should
-- **Description:** Scan kan met `-l <bestand>` (bijv. `-l scan.log`) een logbestand wegschrijven waarin alle stappen (processing/done/skip/FAILED per foto, incl. foutmeldingen en timings) worden gelogd, mét timestamps. Bedoeld om te achterhalen waarom een run stopt (bijv. sleep/screen saver van de Mac Mini). Naast de terminal-output dus ook persistent op disk.
+- **Description:** Scan kan met `-l <bestand>` (bijv. `-l scan.log`) een logbestand wegschrijven waarin alle stappen (processing/done/skip/FAILED per foto, incl. foutmeldingen en timings) worden gelogd, mét timestamps. Bedoeld om te achterhalen waarom een run stopt (bijv. sleep/screen saver van de Mac Mini). Naast de terminal-output dus ook persistent op disk. **Debug-informatie gaat ALLEEN naar het logbestand, nooit naar het scherm:** per stap welke module/functie wordt aangeroepen, welke API-call wordt gedaan (endpoint, model, parameters) en met welke waarden. Secrets (API-keys) mogen NOOIT in de log.
 - **Acceptance criteria:**
   - [x] `fotodb scan <dir> -l scan.log` schrijft elke stap + fout met timestamp naar `scan.log`
   - [x] Zonder `-l` verandert niets aan het gedrag
   - [x] Het logbestand bevat de eindregel met totalen (done/skipped/failed + elapsed)
-- **Notes:** Logging via `logging` module in `cli.py`; interrupted runs loggen een `INTERRUPTED`-regel. Tip voor lange runs: `caffeinate fotodb scan ...` voorkomt slaapstand.
+  - [x] Debugregels (DEBUG-niveau) in het logbestand tonen: module + functie per stap, API-call (endpoint/model/params) vóór aanroep, en gebruikte parameters
+  - [x] Debug-informatie verschijnt NOOIT op de terminal
+  - [x] API-keys of andere secrets staan NOOIT in het logbestand
+- **Notes:** Logging via `logging` module in `cli.py` (file handler op DEBUG, console op INFO); interrupted runs loggen een `INTERRUPTED`-regel. In `description/generator.py` logt de API-call model + berichtlengte + image size (nooit de key). Tip voor lange runs: `caffeinate fotodb scan ...` voorkomt slaapstand.
+
+### FR-015: GPS-locatie verrijken (land + plaatsnaam)
+- **Status:** done
+- **Priority:** should
+- **Description:** Als een foto GPS-coördinaten heeft, worden deze bij het scannen omgezet naar een land en een locatie:
+  - `photos.country` — ISO 3166-1 alpha-2 code van het land (bv. `NL`, `US`)
+  - `photos.location` — dichtstbijzijnde plaatsnaam: dorp, stad, national park, county ofVergelijkbaar (bv. `Yellowstone National Park`, `Chicago`)
+  - Nieuwe tabel `countries` (`iso_code` PK, `name_nl`) met de landnaam in het Nederlands
+  - Reverse geocoding via een gratis service (bv. Nominatim/OpenStreetMap), met rate-limit en caching
+  - Velden worden alleen filled als ze leeg zijn (herhaalbare scan)
+- **Acceptance criteria:**
+  - [x] `photos` heeft kolommen `country` (VARCHAR(2)) en `location` (VARCHAR(255))
+  - [x] Tabel `countries` bevat ISO-code + Nederlandse landnaam
+  - [x] Scan vult `country`/`location` in bij foto's met GPS als ze leeg zijn
+  - [x] Foto's zonder GPS blijven `NULL`
+  - [x] `fotodb search <plaats>` matcht ook op `location` en `country`
+- **Notes:** Reverse geocoder in nieuw module `metadata/geocoder.py`; schema-uitbreiding in `db/schema.sql`; search in `cli.py` uitbreiden.

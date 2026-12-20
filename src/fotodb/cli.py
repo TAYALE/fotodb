@@ -12,6 +12,7 @@ from .db.models import Photo, Subject, is_photo_complete, should_stop_processing
 from .description.generator import generate_description
 from .export.html import export_photos_html
 from .metadata.extractor import extract_metadata
+from .metadata.geocoder import reverse_geocode
 from .scanner.scanner import compute_file_hash, scan_photos
 from .thumbnail.generator import generate_thumbnail
 
@@ -56,9 +57,11 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
     logger = None
     if log_file:
         logger = logging.getLogger("fotodb.scan")
-        logger.setLevel(logging.INFO)
+        logger.setLevel(logging.DEBUG)
+        logger.propagate = False
         logger.handlers.clear()
         fh = logging.FileHandler(log_file, mode="a", encoding="utf-8")
+        fh.setLevel(logging.DEBUG)
         fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
         logger.addHandler(fh)
 
@@ -66,6 +69,10 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
         click.echo(msg, err=err)
         if logger:
             (logger.error if err else logger.info)(msg)
+
+    def dbg(msg: str):
+        if logger:
+            logger.debug(msg)
 
     if reset:
         with get_connection() as conn:
@@ -121,13 +128,15 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
             with get_connection() as conn:
                 cursor = conn.cursor()
                 cursor.execute(
-                    "SELECT thumbnail, description FROM photos WHERE file_path = %s",
+                    "SELECT id, thumbnail, description FROM photos WHERE file_path = %s",
                     (resolved,),
                 )
                 row = cursor.fetchone()
+                existing_id = row[0] if row else None
                 if is_photo_complete(row, with_thumbnails and not quick, with_descriptions and not quick):
                     skipped += 1
-                    out(f"{bar} [{i:>5}/{total}] skip {name} (already complete, done={count} skipped={skipped})")
+                    out(f"{bar} [{i:>5}/{total}] skip {name} (photo_id={existing_id}, already complete, done={count} skipped={skipped})")
+                    dbg(f"cli.scan: skip photo_id={existing_id} file={file_path} (already complete)")
                     cursor.close()
                     continue
 
@@ -136,31 +145,48 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                     steps.append("thumbnail")
                 if with_descriptions and not quick:
                     steps.append("description")
-                out(f"{bar} [{i:>5}/{total}] processing {name} ({', '.join(steps)})")
+                out(f"{bar} [{i:>5}/{total}] processing {name} (photo_id={existing_id}) ({', '.join(steps)})")
+                dbg(f"cli.scan: processing photo_id={existing_id} file={file_path} steps={steps}")
 
                 ok = False
                 file_start = time.perf_counter()
                 try:
+                    dbg(f"cli.scan: compute_file_hash(file_path={file_path})")
                     file_hash = compute_file_hash(file_path)
                     if quick:
                         photo = Photo(file_path=resolved, file_name=name, file_hash=file_hash)
                     else:
+                        dbg(f"cli.scan: extract_metadata(file_path={file_path}, file_hash={file_hash[:12]}...)")
                         photo = extract_metadata(file_path, file_hash)
+                        if photo.gps_latitude is not None and photo.gps_longitude is not None:
+                            try:
+                                dbg(f"cli.scan: reverse_geocode(lat={photo.gps_latitude}, lon={photo.gps_longitude})")
+                                iso, loc = reverse_geocode(photo.gps_latitude, photo.gps_longitude)
+                                photo.country = photo.country or iso
+                                photo.location = photo.location or loc
+                            except Exception as e:
+                                dbg(f"cli.scan: reverse_geocode failed: {type(e).__name__}: {e}")
 
                     if with_thumbnails and not quick:
+                        dbg(f"cli.scan: generate_thumbnail(file_path={file_path})")
                         photo.thumbnail = generate_thumbnail(file_path)
 
                     if with_descriptions and not quick:
                         try:
+                            dbg(f"cli.scan: generate_description(file_path={file_path}, size={os.path.getsize(file_path)} bytes)")
                             photo.description, subjects = generate_description(file_path)
                             photo.subjects = [Subject(name=s) for s in subjects]
+                            dbg(f"cli.scan: generate_description returned description_len={len(photo.description or '')} subjects={subjects}")
                         except Exception as e:
                             out(f"        warning: description failed for {name}: {e}", err=True)
+                            dbg(f"cli.scan: generate_description raised {type(e).__name__}: {e}")
 
+                    dbg(f"cli.scan: photo.to_insert_sql() + DB insert for {name}")
                     sql, params = photo.to_insert_sql()
                     cursor.execute(sql, params)
                     cursor.execute("SELECT id FROM photos WHERE file_path = %s", (photo.file_path,))
                     photo_id = cursor.fetchone()[0]
+                    dbg(f"cli.scan: photo_id={photo_id}, persons={len(photo.persons)}, subjects={len(photo.subjects)}")
                     cursor.execute("DELETE FROM photo_persons WHERE photo_id = %s", (photo_id,))
                     for person in photo.persons:
                         person_sql, person_params = person.to_insert_sql(photo_id)
@@ -175,6 +201,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                     conn.rollback()
                     failed += 1
                     out(f"{bar} [{i:>5}/{total}] FAILED {name}: {e} (done={count} skipped={skipped} failed={failed})", err=True)
+                    dbg(f"cli.scan: FAILED {name}: {type(e).__name__}: {e}")
                 finally:
                     cursor.close()
 
@@ -182,6 +209,7 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                 count += 1
                 elapsed = time.perf_counter() - file_start
                 out(f"{bar} [{i:>5}/{total}] done {name} in {elapsed:.1f}s (done={count} skipped={skipped})")
+                dbg(f"cli.scan: done photo_id={existing_id} file={file_path} elapsed={elapsed:.2f}s")
     except KeyboardInterrupt:
         out(f"\nInterrupted at [{i}/{total}]. Re-run the same command to resume "
                    f"(done={count} skipped={skipped} failed={failed}).")
@@ -215,7 +243,7 @@ def show(photo_id: int):
         cursor.execute(
             "SELECT id, file_path, file_name, file_size, file_hash, mime_type, width, height, "
             "taken_at, camera_make, camera_model, lens_model, iso, aperture, shutter_speed, "
-            "focal_length, gps_latitude, gps_longitude, description, created_at, updated_at "
+            "focal_length, gps_latitude, gps_longitude, country, location, description, created_at, updated_at "
             "FROM photos WHERE id = %s",
             (photo_id,),
         )
@@ -247,13 +275,16 @@ def search(query: str):
     with get_connection() as conn:
         cursor = conn.cursor(dictionary=True)
         cursor.execute(
-            "SELECT DISTINCT p.id, p.file_name, p.taken_at, p.camera_model, p.description "
+            "SELECT DISTINCT p.id, p.file_name, p.taken_at, p.camera_model, p.description, "
+            "p.country, p.location, c.name_nl AS country_name "
             "FROM photos p "
             "LEFT JOIN photo_persons pp ON pp.photo_id = p.id "
             "LEFT JOIN photo_subjects ps ON ps.photo_id = p.id "
+            "LEFT JOIN countries c ON c.iso_code = p.country "
             "WHERE p.description LIKE %s OR p.camera_model LIKE %s OR p.file_name LIKE %s "
-            "OR pp.name LIKE %s OR ps.subject LIKE %s",
-            (f"%{query}%", f"%{query}%", f"%{query}%", f"%{query}%", f"%{query}%"),
+            "OR pp.name LIKE %s OR ps.subject LIKE %s OR p.location LIKE %s "
+            "OR p.country LIKE %s OR c.name_nl LIKE %s",
+            (f"%{query}%",) * 8,
         )
         rows = cursor.fetchall()
         cursor.close()
