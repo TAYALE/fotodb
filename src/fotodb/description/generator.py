@@ -27,6 +27,18 @@ PROMPT = (
 MAX_SUBJECTS = 15
 MAX_SUBJECT_LEN = 100
 
+# Mistral vision API rejects files > 20 MB; RAW files are always skipped (FR-013)
+MAX_AI_FILE_SIZE = 20 * 1024 * 1024
+RAW_EXTENSIONS = {".cr2", ".cr3", ".arw", ".nef", ".dng", ".orf", ".rw2", ".pef", ".srw"}
+
+
+def should_skip_description(file_path: str) -> bool:
+    """True for RAW files or files > 20 MB: never sent to the vision model."""
+    ext = os.path.splitext(file_path)[1].lower()
+    if ext in RAW_EXTENSIONS:
+        return True
+    return os.path.getsize(file_path) > MAX_AI_FILE_SIZE
+
 
 def _sanitize_subjects(subjects) -> list[str]:
     out = []
