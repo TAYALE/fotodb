@@ -143,12 +143,13 @@ Template:
 ### FR-013: Dutch description + subject list (incl. landmarks)
 - **Status:** done
 - **Priority:** must
-- **Description:** The AI description must be in Dutch, and in addition a list of subjects visible in the photo must be stored — e.g. human, dog, cat, bike, car, but also mountains, church, beach. If possible, recognise a landmark and add it as a subject. Subjects are stored per photo so photos can be searched by subject.
+- **Description:** The AI description must be in Dutch, and in addition a list of subjects visible in the photo must be stored — e.g. human, dog, cat, bike, car, but also mountains, church, beach. If possible, recognise a landmark and add it as a subject. Subjects are stored per photo so photos can be searched by subject. **RAW files (e.g. .CR2/.NEF/.ARW, typically > 20 MB) must NOT be sent to the vision model** — Mistral rejects files over 20 MB; their `description`/`subjects` stay NULL (EXIF, hash and thumbnail are still stored).
 - **Acceptance criteria:**
   - [x] `description` is generated in Dutch
   - [x] Subjects stored in a `photo_subjects` table (`photo_id`, `subject`) with FK cascade, one row per detected subject
   - [x] Landmarks recognised by the vision model are included as subjects (asked in the prompt)
   - [x] `fotodb search <subject>` finds photos by subject (join on `photo_subjects`)
+  - [ ] RAW files / files > 20 MB are skipped for description+subjects (logged as such), never sent to the API
 - **Notes:** Prompt change in `description/generator.py`; schema addition in `db/schema.sql`; subject insert in `cli.py`; search extended like FR-007.
 
 ### FR-014: Logbestand met `-l` optie
