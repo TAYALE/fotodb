@@ -135,7 +135,8 @@ def scan(source_dir: str, with_descriptions: bool, with_thumbnails: bool,
                 row = cursor.fetchone()
                 existing_id = row[0] if row else None
                 existing_description = row[2] if row else None
-                if is_photo_complete(row, with_thumbnails and not quick, with_descriptions and not quick):
+                desc_required = with_descriptions and not quick and not should_skip_description(file_path)
+                if is_photo_complete(row, with_thumbnails and not quick, desc_required):
                     skipped += 1
                     out(f"{bar} [{i:>5}/{total}] skip {name} (photo_id={existing_id}, already complete, done={count} skipped={skipped})")
                     dbg(f"cli.scan: skip photo_id={existing_id} file={file_path} (already complete)")
