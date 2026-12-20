@@ -13,8 +13,8 @@ MIN_INTERVAL = 1.1  # Nominatim usage policy: max 1 request/second
 _cache: dict[tuple[float, float], tuple[str | None, str | None]] = {}
 _last_call = 0.0
 
-LOCATION_KEYS = ("village", "town", "city", "municipality", "county",
-                 "state_district", "national_park", "state", "region")
+LOCATION_KEYS = ("village", "town", "city", "municipality", "national_park",
+                 "county", "state_district", "state", "region")
 
 
 def _parse_nominatim(data: dict) -> tuple[str | None, str | None]:

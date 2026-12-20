@@ -23,7 +23,7 @@ def test_photo_insert_sql():
     assert "ON DUPLICATE KEY UPDATE" in sql
     assert params[0] == "/photos/sunset.jpg"
     assert params[1] == "sunset.jpg"
-    assert params[17] == "A sunset over the ocean"
+    assert params[19] == "A sunset over the ocean"
 
 
 def test_photo_minimal():
