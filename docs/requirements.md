@@ -164,3 +164,20 @@ Template:
   - [x] Debug-informatie verschijnt NOOIT op de terminal
   - [x] API-keys of andere secrets staan NOOIT in het logbestand
 - **Notes:** Logging via `logging` module in `cli.py` (file handler op DEBUG, console op INFO); interrupted runs loggen een `INTERRUPTED`-regel. In `description/generator.py` logt de API-call model + berichtlengte + image size (nooit de key). Tip voor lange runs: `caffeinate fotodb scan ...` voorkomt slaapstand.
+
+### FR-015: GPS-locatie verrijken (land + plaatsnaam)
+- **Status:** proposed
+- **Priority:** should
+- **Description:** Als een foto GPS-coördinaten heeft, worden deze bij het scannen omgezet naar een land en een locatie:
+  - `photos.country` — ISO 3166-1 alpha-2 code van het land (bv. `NL`, `US`)
+  - `photos.location` — dichtstbijzijnde plaatsnaam: dorp, stad, national park, county ofVergelijkbaar (bv. `Yellowstone National Park`, `Chicago`)
+  - Nieuwe tabel `countries` (`iso_code` PK, `name_nl`) met de landnaam in het Nederlands
+  - Reverse geocoding via een gratis service (bv. Nominatim/OpenStreetMap), met rate-limit en caching
+  - Velden worden alleen filled als ze leeg zijn (herhaalbare scan)
+- **Acceptance criteria:**
+  - [ ] `photos` heeft kolommen `country` (VARCHAR(2)) en `location` (VARCHAR(255))
+  - [ ] Tabel `countries` bevat ISO-code + Nederlandse landnaam
+  - [ ] Scan vult `country`/`location` in bij foto's met GPS als ze leeg zijn
+  - [ ] Foto's zonder GPS blijven `NULL`
+  - [ ] `fotodb search <plaats>` matcht ook op `location` en `country`
+- **Notes:** Reverse geocoder in nieuw module `metadata/geocoder.py`; schema-uitbreiding in `db/schema.sql`; search in `cli.py` uitbreiden.
